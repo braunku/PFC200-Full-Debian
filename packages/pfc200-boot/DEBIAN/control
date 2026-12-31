@@ -1,9 +1,11 @@
 Package: pfc200-boot
-Version: 1.0
+Version: 1.1
 Architecture: all
 Maintainer: PFC200 Jailbreak <root@localhost>
 Section: admin
 Priority: optional
+Depends: e2fsprogs, fdisk
 Description: boot entry for the WAGO PFC200 G2 (750-8212) bootloader
  Writes the entry file that the factory barebox reads from the SD card whenever
  a kernel is installed or removed, and keeps an entry for the previous kernel.
+ pfc200-copy-to-flash copies the system from the SD card to the internal flash.

@@ -1,32 +1,59 @@
 #!/bin/sh
 # Write the barebox entry for the newest installed kernel. barebox only reads
 # PFC-750-821x-000c.conf; the .previous file is for falling back by hand.
+# With BOOT_PART set (Debian on internal flash) the kernels are copied to that partition too.
 set -eu
-. /etc/default/pfc200-boot
+R=${PFC200_ROOT:-}
+[ -e "$R/etc/default/pfc200-boot" ] || { echo "pfc200-update-boot: not set up yet, the package does that when it is configured"; exit 0; }
+. "$R/etc/default/pfc200-boot"
 NAME=PFC-750-821x-000c
 DTB=am335x-pfc-750_8212.dtb
+found=
+for k in $(ls -1 "$R"/boot/vmlinuz-*-pfc200 2>/dev/null | sort -rV); do
+	v=${k##*/vmlinuz-}
+	[ -s "$R/usr/lib/linux-image-$v/$DTB" ] && [ -d "$R/usr/lib/modules/$v" ] || continue
+	found="$found $v"
+done
+set -- $found
+[ $# -gt 0 ] || { echo "pfc200-update-boot: no usable kernel, entry left alone" >&2; exit 0; }
+
+B=$R
+if [ -n "${BOOT_PART:-}" ]; then
+	B=$(mktemp -d /run/pfc200-boot.XXXXXX)
+	mount -t ext4 "$BOOT_PART" "$B"
+	trap 'umount "$B" && rmdir "$B"' EXIT
+	[ -d "$B$ENTRY_DIR" ] || { echo "pfc200-update-boot: $BOOT_PART has no $ENTRY_DIR" >&2; exit 1; }
+	mkdir -p "$B/boot/debian"
+	for f in "$B"/boot/debian/*; do
+		case $f in *-"$1" | *-"$1.dtb" | *-"${2:-none}" | *-"${2:-none}.dtb" | *'*') ;; *) rm -f "$f";; esac
+	done
+	for v in "$1" ${2:-}; do
+		cp "$R/boot/vmlinuz-$v" "$B/boot/debian/vmlinuz-$v"
+		cp "$R/usr/lib/linux-image-$v/$DTB" "$B/boot/debian/8212-$v.dtb"
+		cmp "$R/boot/vmlinuz-$v" "$B/boot/debian/vmlinuz-$v"
+		cmp "$R/usr/lib/linux-image-$v/$DTB" "$B/boot/debian/8212-$v.dtb"
+	done
+	sync -f "$B/boot/debian"
+fi
 write_entry() { # version target
+	if [ -n "${BOOT_PART:-}" ]; then l=boot/debian/vmlinuz-$1 d=boot/debian/8212-$1.dtb
+	else l=boot/vmlinuz-$1 d=usr/lib/linux-image-$1/$DTB; fi
 	t="$2.new"
 	cat > "$t" <<E
 title      Debian (Linux $1)
 version    $1
 options    $CMDLINE
-linux      ../../../../boot/vmlinuz-$1
-devicetree ../../../../usr/lib/linux-image-$1/$DTB
+linux      ../../../../$l
+devicetree ../../../../$d
 E
 	sync "$t"; mv "$t" "$2"
 }
-found=
-for k in $(ls -1 /boot/vmlinuz-*-pfc200 2>/dev/null | sort -rV); do
-	v=${k#/boot/vmlinuz-}
-	[ -s "/usr/lib/linux-image-$v/$DTB" ] && [ -d "/usr/lib/modules/$v" ] || continue
-	found="$found $v"
-done
-set -- $found
-[ $# -gt 0 ] || { echo "pfc200-update-boot: no usable kernel, entry left alone" >&2; exit 0; }
-mkdir -p "$ENTRY_DIR"
-write_entry "$1" "$ENTRY_DIR/$NAME.conf"
-if [ $# -gt 1 ]; then write_entry "$2" "$ENTRY_DIR/$NAME.previous"; else rm -f "${ENTRY_DIR:?}/${NAME:?}.previous"; fi
+E=$B$ENTRY_DIR
+mkdir -p "$E"
+# WAGO's own entry is kept beside ours
+[ -z "${BOOT_PART:-}" ] || [ -e "$E/$NAME.wago" ] || cp -p "$E/$NAME.conf" "$E/$NAME.wago"
+write_entry "$1" "$E/$NAME.conf"
+if [ $# -gt 1 ]; then write_entry "$2" "$E/$NAME.previous"; else rm -f "${E:?}/${NAME:?}.previous"; fi
 # barebox reads ext4 without replaying the journal
-sync; sync -f "$ENTRY_DIR"
+sync; sync -f "$E"
 echo "pfc200-update-boot: next boot uses $1${2:+ (previous: $2)}"

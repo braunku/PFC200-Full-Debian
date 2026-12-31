@@ -1,0 +1,86 @@
+#!/bin/bash
+# Copy the running Debian from the SD card to the controller's internal flash.
+#   pfc200-copy-to-flash --check                     look only, change nothing
+#   pfc200-copy-to-flash --backup FILE [--confirm TEXT]
+# FILE is SHA256SUMS written by backup.sh for this controller, or a file with the checksum of the
+# copy downloaded from the web page. Without --confirm the text is asked for.
+#
+# Partition 8 (home1) becomes the Debian root. On partition 7 only the boot entry changes and a
+# kernel is added; WAGO's system stays there. The boot partition 1 (MLO, barebox), the partition
+# table and the EEPROM are never written.
+set -euo pipefail
+PHRASE='ERASE HOME1 ON 750-8212'
+EXPECTED=${PFC200_EXPECTED_SUM:-/var/lib/pfc200/internal-flash.sha256}
+D=/dev/mmcblk1 TEST=
+# for tests: a loop device instead of the real flash
+case ${PFC200_TEST_FLASH:-} in '') ;; /dev/loop[0-9]*) D=$PFC200_TEST_FLASH TEST=1;; *) echo "only loop devices" >&2; exit 2;; esac
+die() { echo "ERROR: $*" >&2; exit 1; }
+step() { echo "STEP $*"; }
+
+check=; backup=; confirm=
+while [ $# -gt 0 ]; do case $1 in
+	--check) check=1;; --backup) backup=${2:?}; shift;; --confirm) confirm=${2:?}; shift;;
+	*) sed -n '2,6p' "$0"; exit 2;; esac; shift; done
+[ "$(id -u)" = 0 ] || die "run as root"
+
+model=$(tr -d '\0' < /proc/device-tree/model)
+[ "$model" = 'WAGO PFC200 750-8212' ] || die "this is a '$model', not a 750-8212"
+root=$(findmnt -no SOURCE /); [ "$root" != /dev/root ] || root=$(readlink -f "/dev/block/$(mountpoint -d /)")
+[ "$root" = /dev/mmcblk0p2 ] || die "Debian must be running from the SD card, but root is $root"
+[ -b "${D}p7" ] && [ -b "${D}p8" ] || die "$D does not look like the internal flash"
+# start and size of every partition as on the 750-8212 (docs/BOOT.md)
+layout=$(sfdisk -d "$D" | sed -nE 's/^.*p([0-9]+) : start= *([0-9]+), size= *([0-9]+).*/\1:\2:\3/p' | tr '\n' ' ')
+[ "$layout" = '1:8192:32768 2:40960:7593984 5:49152:14336 6:65536:14336 7:81920:620544 8:704512:3143680 9:3850240:3143680 10:6995968:620544 11:7618560:16384 ' ] ||
+	die "unexpected partition layout on $D"
+l7=$(blkid -p -s LABEL -o value "${D}p7" || true); l8=$(blkid -p -s LABEL -o value "${D}p8" || true)
+[ "$l7" = rootfs.1 ] || die "partition 7 is '$l7', expected rootfs.1"
+case $l8 in home1|debian-root) ;; *) die "partition 8 is '$l8', expected home1";; esac
+! findmnt -rno SOURCE | grep -q "^$D" || die "a partition of $D is mounted"
+used=$(($(df -B1M --output=used / | tail -1))); have=$(($(blockdev --getsize64 "${D}p8") / 1048576))
+[ $((used * 115 / 100 + 60)) -lt "$have" ] || die "the system uses $used MiB, partition 8 has only $have MiB"
+echo "OK model $model, $used MiB to copy, $have MiB available on partition 8 ($l8)"
+[ -z "$check" ] || exit 0
+
+[ -n "$backup" ] && [ -s "$backup" ] || die "no proof of a backup given (--backup)"
+sum=$(sha256sum < "$(ls /sys/bus/i2c/devices/*-0054/eeprom)" | cut -c1-64)
+if grep -qiE "^$sum +\*?eeprom\.bin" "$backup" && grep -qE '^[0-9a-f]{64} +\*?emmc\.img' "$backup"; then echo "OK backup.sh backup of this controller"
+elif [ -s "$EXPECTED" ] && [ "$(grep -oiE '[0-9a-f]{64}' "$backup" | head -n1 | tr A-F a-f)" = "$(cut -c1-64 "$EXPECTED")" ]; then echo "OK checksum of the downloaded copy matches"
+else die "the backup file does not belong to this controller"; fi
+[ -n "$confirm" ] || read -rp "Partition 8 of the internal flash will be erased. Type $PHRASE to go on: " confirm
+[ "$confirm" = "$PHRASE" ] || die "confirmation text does not match, nothing was changed"
+
+exec 9> /run/pfc200-copy-to-flash.lock; flock -n 9 || die "already running"
+id=$(blkid -p -s PTUUID -o value "$D"); [[ $id =~ ^[0-9a-f]{8}$ ]] || die "no disk id"
+m=$(mktemp -d /run/pfc200-flash.XXXXXX)
+trap 'umount "$m" 2>/dev/null || true; rmdir "$m" 2>/dev/null || true' EXIT
+
+step 1/5 formatting partition 8
+mkfs.ext4 -q -F -L debian-root "${D}p8"
+mount -t ext4 -o noatime "${D}p8" "$m"
+
+step 2/5 copying "$used" MiB
+tar -C / --one-file-system --numeric-owner --acls --xattrs --xattrs-include='*' --warning=no-file-changed --warning=no-file-ignored \
+	--exclude='./var/cache/apt/archives/*.deb' --exclude='./tmp/*' --exclude='./var/tmp/*' --exclude=./var/lib/pfc200-web/network-pending \
+	-cf - . | tar -C "$m" --numeric-owner --acls --xattrs --xattrs-include='*' -xpf - || [ "${PIPESTATUS[0]}" = 1 -a "${PIPESTATUS[1]}" = 0 ] || die "copy failed, the boot entry was not changed"
+
+step 3/5 adjusting the copy
+printf 'PARTUUID=%s-08 / ext4 defaults,noatime 0 1\n' "$id" > "$m/etc/fstab"
+part7=/dev/disk/by-partuuid/$id-07; [ -z "$TEST" ] || part7=${D}p7
+cat > "$m/etc/default/pfc200-boot" <<E
+# Debian on internal flash. Used by pfc200-update-boot. Run it after changing this file.
+BOOT_PART=$part7
+ENTRY_DIR=/boot/emmc0/loader/entries
+CMDLINE="rw root=PARTUUID=$id-08 rootfstype=ext4 rootwait console=ttyS0,115200 net.ifnames=0 uio_pdrv_genirq.of_id=uio_pdrv_genirq"
+E
+mkdir -p "$m"/{proc,sys,dev,run,tmp}; sync -f "$m"
+
+step 4/5 checking the copy
+umount "$m"; e2fsck -fn "${D}p8" > /dev/null 2>&1 || die "the new file system has errors, the boot entry was not changed"
+echo 3 > /proc/sys/vm/drop_caches; mount -t ext4 -o noatime "${D}p8" "$m"
+for d in bin lib sbin; do [ -L "$m/$d" ] || die "/$d is missing in the copy"; done
+diff -rq --no-dereference /usr "$m/usr" || die "/usr differs, the boot entry was not changed"
+
+step 5/5 writing the boot entry
+PFC200_ROOT=$m pfc200-update-boot
+umount "$m"; sync
+echo "DONE Switch off, take the SD card out, switch on. With the card in, the controller keeps booting from the card."
