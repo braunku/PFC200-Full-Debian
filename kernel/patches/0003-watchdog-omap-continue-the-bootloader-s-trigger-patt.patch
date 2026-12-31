@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: pfc200 <pfc200@localhost>
 Date: Wed, 30 Dec 2026 17:43:26 -0800
-Subject: [PATCH 3/8] watchdog: omap: continue the bootloader's trigger pattern
+Subject: [PATCH 3/9] watchdog: omap: continue the bootloader's trigger pattern
  (from WAGO w05.08.01)
 
 ---

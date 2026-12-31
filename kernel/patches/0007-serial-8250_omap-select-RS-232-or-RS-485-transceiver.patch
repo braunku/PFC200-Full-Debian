@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: pfc200 <pfc200@localhost>
 Date: Wed, 30 Dec 2026 17:43:27 -0800
-Subject: [PATCH 7/8] serial: 8250_omap: select RS-232 or RS-485 transceiver by
+Subject: [PATCH 7/9] serial: 8250_omap: select RS-232 or RS-485 transceiver by
  GPIO
 
 ---

@@ -1,0 +1,601 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: pfc200 <pfc200@localhost>
+Date: Wed, 30 Dec 2026 19:04:37 -0800
+Subject: [PATCH 9/9] spi: add WAGO PFC KBUS co-processor driver (based on WAGO
+ w05.08.01)
+
+---
+ .../boot/dts/ti/omap/am335x-pfc-750_821x.dtsi |   2 +-
+ drivers/spi/Kconfig                           |   7 +
+ drivers/spi/Makefile                          |   1 +
+ drivers/spi/spi-wago-kbus.c                   | 538 ++++++++++++++++++
+ 4 files changed, 547 insertions(+), 1 deletion(-)
+ create mode 100644 drivers/spi/spi-wago-kbus.c
+
+diff --git a/arch/arm/boot/dts/ti/omap/am335x-pfc-750_821x.dtsi b/arch/arm/boot/dts/ti/omap/am335x-pfc-750_821x.dtsi
+index 89f0d4a..3f2b06d 100644
+--- a/arch/arm/boot/dts/ti/omap/am335x-pfc-750_821x.dtsi
++++ b/arch/arm/boot/dts/ti/omap/am335x-pfc-750_821x.dtsi
+@@ -292,7 +292,7 @@ &kbus0 { /* KBUS on cs0 */
+ 	 * announce used tty-device in /sys/class/wago/system.
+ 	 * is needed to link this device to /dev/ttyKbus
+ 	 */
+-	kbus,tty-device = "ttyO5"; /* corresponds to &uart5*/
++	kbus,tty-device = "ttyS5"; /* corresponds to &uart5*/
+ 
+ 	/* some should be active low, keep all to high for compatibility reasons */
+ 	kbus,nrst-gpio   = <&io_expander_70 3 GPIO_ACTIVE_LOW>;
+diff --git a/drivers/spi/Kconfig b/drivers/spi/Kconfig
+index 06c7404..f3144a9 100644
+--- a/drivers/spi/Kconfig
++++ b/drivers/spi/Kconfig
+@@ -1141,6 +1141,13 @@ config SPI_UNIPHIER
+ 
+ 	  If your SoC supports SCSSI, say Y here.
+ 
++config SPI_WAGO_KBUS
++	tristate "WAGO PFC KBUS co-processor"
++	depends on OF && GPIOLIB
++	help
++	  Character device for the I/O module bus (750/753 series) of WAGO
++	  PFC controllers. User space needs a KBUS library on top of it.
++
+ config SPI_XCOMM
+ 	tristate "Analog Devices AD-FMCOMMS1-EBZ SPI-I2C-bridge driver"
+ 	depends on I2C
+diff --git a/drivers/spi/Makefile b/drivers/spi/Makefile
+index a9b1bc2..9f18a2e 100644
+--- a/drivers/spi/Makefile
++++ b/drivers/spi/Makefile
+@@ -149,6 +149,7 @@ spi-thunderx-objs			:= spi-cavium.o spi-cavium-thunderx.o
+ obj-$(CONFIG_SPI_THUNDERX)		+= spi-thunderx.o
+ obj-$(CONFIG_SPI_TOPCLIFF_PCH)		+= spi-topcliff-pch.o
+ obj-$(CONFIG_SPI_UNIPHIER)		+= spi-uniphier.o
++obj-$(CONFIG_SPI_WAGO_KBUS)		+= spi-wago-kbus.o
+ obj-$(CONFIG_SPI_XCOMM)		+= spi-xcomm.o
+ obj-$(CONFIG_SPI_XILINX)		+= spi-xilinx.o
+ obj-$(CONFIG_SPI_XLP)			+= spi-xlp.o
+diff --git a/drivers/spi/spi-wago-kbus.c b/drivers/spi/spi-wago-kbus.c
+new file mode 100644
+index 0000000..e4a7088
+--- /dev/null
++++ b/drivers/spi/spi-wago-kbus.c
+@@ -0,0 +1,538 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * WAGO PFC KBUS: character device for the co-processor that runs the I/O module bus.
++ *
++ * Offers the interface of the WAGO kernel driver (/dev/kbus0 and
++ * /sys/class/wago/system) but keeps the handshake here instead of in
++ * spi-omap2-mcspi.c, so the SPI controller driver stays unmodified.
++ *
++ * Based on spi-kbus.c, kbus.h, wsysinit.c and the kbus parts of
++ * spi-omap2-mcspi.c from the WAGO kernel w05.08.01:
++ * Copyright (C) WAGO, Heinrich Toews <heinrich.toews@wago.com>
++ */
++#include <linux/cdev.h>
++#include <linux/delay.h>
++#include <linux/device.h>
++#include <linux/fs.h>
++#include <linux/gpio/consumer.h>
++#include <linux/interrupt.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/spi/spi.h>
++#include <linux/uaccess.h>
++#include <linux/wait.h>
++
++#define KBUS_BUF_LEN		4096
++#define KBUS_CHUNK		128	/* below the DMA limit of spi-omap2-mcspi (160) */
++#define KBUS_MAX_XFERS		(KBUS_BUF_LEN / KBUS_CHUNK)
++#define KBUS_HDR_LEN		6
++#define KBUS_DEFAULT_TIMEOUT_MS	10
++#define KBUS_DEFAULT_SPEED	12000000
++#define KBUS_SYNC_CYCLES	3
++#define KBUS_CMD_UPDATE		0xa3
++#define KBUS_MODE_MASK		(SPI_CPHA | SPI_CPOL | SPI_CS_HIGH | SPI_LSB_FIRST | \
++				 SPI_3WIRE | SPI_LOOP | SPI_NO_CS | SPI_READY)
++
++/* user space interface, same layout as in the WAGO kernel */
++struct kbus_data {
++	__u8 __user *tx_buf;
++	__u8 __user *rx_buf;
++	__u32 byte_len;
++	__u8 __user *err;
++	__u8 __user *err_state;
++	__u32 timeout_ms;
++};
++
++struct kbus_cmd {
++	__u8 __user *tx_buf;
++	__u8 __user *rx_buf;
++	__u32 byte_len_tx;
++	__u32 byte_len_rx;
++	__u8 __user *err;
++	__u8 __user *err_state;
++	__u32 timeout_ms;
++};
++
++struct kbus_spi_config {
++	__u8 bits_per_word;
++	__u8 mode;
++	__u32 max_speed_hz;
++};
++
++#define KBUS_IOC_DATA	_IOW('K', 1, struct kbus_data)
++#define KBUS_IOC_CMD	_IOW('K', 2, struct kbus_cmd)
++#define KBUS_IOC_CONFIG	_IOW('K', 3, struct kbus_spi_config)
++#define KBUS_IOC_BINARY	_IOW('K', 4, struct kbus_data)
++
++struct kbus {
++	struct spi_device *spi;
++	struct mutex lock;		/* one transaction at a time */
++	struct gpio_desc *nrst, *nsync, *cmdsel, *nirq, *nerr, *nrdy;
++	const char *tty;
++	int irq;
++	bool irq_on;
++	int pending;			/* cleared by the ready interrupt */
++	wait_queue_head_t wq;
++	u8 *tx, *rx;
++	struct spi_transfer xfer[KBUS_MAX_XFERS];
++	dev_t devt;
++	struct cdev cdev;
++	struct device *sysdev;
++};
++
++static bool allow_fw_update;
++module_param(allow_fw_update, bool, 0644);
++MODULE_PARM_DESC(allow_fw_update, "let user space replace the firmware of the KBUS co-processor (default: no)");
++
++static irqreturn_t kbus_isr(int irq, void *dev)
++{
++	struct kbus *kb = dev;
++
++	WRITE_ONCE(kb->pending, 0);
++	wake_up(&kb->wq);
++	return IRQ_HANDLED;
++}
++
++/* One phase. Chip select stays active afterwards if keep_cs is set. */
++static int kbus_phase(struct kbus *kb, const u8 *tx, u8 *rx, size_t len, bool keep_cs)
++{
++	struct spi_message msg;
++	unsigned int n = 0;
++	size_t done = 0;
++
++	memset(kb->xfer, 0, sizeof(kb->xfer));
++	spi_message_init(&msg);
++	do {
++		struct spi_transfer *t = &kb->xfer[n++];
++
++		t->len = min_t(size_t, len - done, KBUS_CHUNK);
++		if (t->len) {
++			t->tx_buf = tx ? tx + done : NULL;
++			t->rx_buf = rx ? rx + done : NULL;
++		}
++		done += t->len;
++		t->cs_change = done == len && keep_cs;
++		spi_message_add_tail(t, &msg);
++	} while (done < len);
++
++	return spi_sync(kb->spi, &msg);
++}
++
++/* Handshake around sending: announced with nIRQ low by the caller. */
++static int kbus_send(struct kbus *kb, size_t len, u32 timeout_ms, bool *nerr)
++{
++	int i, ret;
++
++	ret = kbus_phase(kb, NULL, NULL, 0, true);	/* select the co-processor */
++	if (ret)
++		return ret;
++
++	for (i = 0; i < KBUS_SYNC_CYCLES && gpiod_get_value(kb->nsync); i++)
++		udelay(2);
++	if (i == KBUS_SYNC_CYCLES)
++		return -EBUSY;
++	gpiod_set_value(kb->nirq, 1);
++
++	ret = kbus_phase(kb, kb->tx, NULL, len, true);
++	if (ret)
++		return ret;
++
++	if (!wait_event_timeout(kb->wq, !READ_ONCE(kb->pending),
++				msecs_to_jiffies(timeout_ms ?: KBUS_DEFAULT_TIMEOUT_MS)))
++		return -ETIMEDOUT;
++
++	*nerr = !gpiod_get_value(kb->nerr);
++	return *nerr ? -ENODATA : 0;
++}
++
++static void kbus_start(struct kbus *kb, int cmdsel)
++{
++	WRITE_ONCE(kb->pending, 1);
++	gpiod_set_value(kb->cmdsel, cmdsel);
++	gpiod_set_value(kb->nirq, 0);
++}
++
++static void kbus_abort(struct kbus *kb)
++{
++	kbus_phase(kb, NULL, NULL, 0, false);		/* release chip select */
++	gpiod_set_value(kb->nirq, 1);
++}
++
++static long kbus_do_data(struct kbus *kb, struct kbus_data *d)
++{
++	bool nerr = false;
++	long ret;
++
++	if (!d->byte_len || d->byte_len > KBUS_BUF_LEN)
++		return -EINVAL;
++	if (copy_from_user(kb->tx, d->tx_buf, d->byte_len))
++		return -EFAULT;
++	memset(kb->rx, 0, d->byte_len);
++
++	kbus_start(kb, 1);
++	ret = kbus_send(kb, d->byte_len, d->timeout_ms, &nerr);
++	if (!ret)
++		ret = kbus_phase(kb, NULL, kb->rx, d->byte_len, false);
++	if (ret)
++		kbus_abort(kb);
++	gpiod_set_value(kb->cmdsel, 0);
++
++	if (nerr && put_user(1, d->err))
++		return -EFAULT;
++	if (ret)
++		return ret;
++	if (copy_to_user(d->rx_buf, kb->rx, d->byte_len))
++		return -EFAULT;
++	return 2 * d->byte_len;
++}
++
++static long kbus_do_cmd(struct kbus *kb, struct kbus_cmd *c)
++{
++	u32 rest = 0, got = 0;
++	bool nerr = false;
++	u16 *hdr = (u16 *)kb->rx;
++	long ret;
++
++	if (!c->byte_len_tx || c->byte_len_tx > KBUS_BUF_LEN ||
++	    c->byte_len_rx < KBUS_HDR_LEN || c->byte_len_rx > KBUS_BUF_LEN)
++		return -EINVAL;
++	if (copy_from_user(kb->tx, c->tx_buf, c->byte_len_tx))
++		return -EFAULT;
++	if (kb->tx[0] == KBUS_CMD_UPDATE && !allow_fw_update) {
++		dev_warn(&kb->spi->dev, "firmware update of the co-processor refused\n");
++		return -EPERM;
++	}
++	memset(kb->rx, 0, c->byte_len_rx);
++
++	kbus_start(kb, 0);
++	ret = kbus_send(kb, c->byte_len_tx, c->timeout_ms, &nerr);
++	if (ret)
++		goto out;
++	ret = kbus_phase(kb, NULL, kb->rx, KBUS_HDR_LEN, true);
++	if (ret)
++		goto out;
++	got = KBUS_HDR_LEN;
++
++	/* command and length are each followed by their complement */
++	if ((hdr[0] & 0xff) != kb->tx[0] ||
++	    ((~hdr[0] >> 8) & 0xff) != (hdr[0] & 0xff) ||
++	    ((~hdr[2] >> 8) & 0xff) != (hdr[2] & 0xff)) {
++		ret = -EPROTO;
++		goto out;
++	}
++	rest = min_t(u32, (hdr[2] & 0xff) << 1, c->byte_len_rx - KBUS_HDR_LEN);
++	ret = kbus_phase(kb, NULL, kb->rx + KBUS_HDR_LEN, rest, false);
++	if (!ret)
++		got += rest;
++out:
++	if (ret)
++		kbus_abort(kb);
++	gpiod_set_value(kb->cmdsel, 1);
++
++	if (nerr && put_user(1, c->err))
++		return -EFAULT;
++	if (got && copy_to_user(c->rx_buf, kb->rx, got))
++		return -EFAULT;
++	return ret ?: c->byte_len_tx + got;
++}
++
++/* Plain transfer without handshake; WAGO's library loads boot code this way. */
++static long kbus_do_binary(struct kbus *kb, struct kbus_data *d)
++{
++	long ret;
++
++	if (!allow_fw_update) {
++		dev_warn(&kb->spi->dev, "raw transfer to the co-processor refused\n");
++		return -EPERM;
++	}
++	if (!d->byte_len || d->byte_len > KBUS_BUF_LEN || (!d->tx_buf && !d->rx_buf))
++		return -EINVAL;
++	if (d->tx_buf && copy_from_user(kb->tx, d->tx_buf, d->byte_len))
++		return -EFAULT;
++	memset(kb->rx, 0, d->byte_len);
++	ret = kbus_phase(kb, d->tx_buf ? kb->tx : NULL, d->rx_buf ? kb->rx : NULL,
++			 d->byte_len, false);
++	if (ret)
++		return ret;
++	if (d->rx_buf && copy_to_user(d->rx_buf, kb->rx, d->byte_len))
++		return -EFAULT;
++	return d->byte_len;
++}
++
++static long kbus_do_config(struct kbus *kb, struct kbus_spi_config *c)
++{
++	struct spi_device *spi = kb->spi;
++	u32 mode = spi->mode, speed = spi->max_speed_hz;
++	u8 bits = spi->bits_per_word;
++	int ret;
++
++	if ((!c->bits_per_word && !c->mode) || (c->mode & ~KBUS_MODE_MASK))
++		return -EINVAL;
++	if (c->bits_per_word)
++		spi->bits_per_word = c->bits_per_word;
++	if (c->max_speed_hz)
++		spi->max_speed_hz = c->max_speed_hz;
++	if (c->mode)
++		spi->mode = (spi->mode & ~KBUS_MODE_MASK) | c->mode;
++	ret = spi_setup(spi);
++	if (ret < 0) {
++		spi->mode = mode;
++		spi->max_speed_hz = speed;
++		spi->bits_per_word = bits;
++	}
++	return ret;
++}
++
++static long kbus_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
++{
++	struct kbus *kb = file->private_data;
++	void __user *p = (void __user *)arg;
++	union {
++		struct kbus_data data;
++		struct kbus_cmd cmd;
++		struct kbus_spi_config config;
++	} u;
++	long ret;
++
++	if (_IOC_TYPE(cmd) != 'K' || _IOC_SIZE(cmd) > sizeof(u))
++		return -ENOTTY;
++	if (copy_from_user(&u, p, _IOC_SIZE(cmd)))
++		return -EFAULT;
++
++	mutex_lock(&kb->lock);
++	switch (cmd) {
++	case KBUS_IOC_DATA:
++		ret = kbus_do_data(kb, &u.data);
++		break;
++	case KBUS_IOC_CMD:
++		ret = kbus_do_cmd(kb, &u.cmd);
++		break;
++	case KBUS_IOC_CONFIG:
++		ret = kbus_do_config(kb, &u.config);
++		break;
++	case KBUS_IOC_BINARY:
++		ret = kbus_do_binary(kb, &u.data);
++		break;
++	default:
++		ret = -ENOTTY;
++	}
++	mutex_unlock(&kb->lock);
++	return ret;
++}
++
++/* Writing a non-zero/zero int turns the ready interrupt on/off. */
++static ssize_t kbus_write(struct file *file, const char __user *buf, size_t count, loff_t *pos)
++{
++	struct kbus *kb = file->private_data;
++	u32 on;
++
++	if (count < sizeof(on))
++		return -EINVAL;
++	if (copy_from_user(&on, buf, sizeof(on)))
++		return -EFAULT;
++	mutex_lock(&kb->lock);
++	if (on && !kb->irq_on)
++		enable_irq(kb->irq);
++	else if (!on && kb->irq_on)
++		disable_irq(kb->irq);
++	kb->irq_on = on;
++	mutex_unlock(&kb->lock);
++	return 0;	/* as the WAGO driver does */
++}
++
++static int kbus_open(struct inode *inode, struct file *file)
++{
++	file->private_data = container_of(inode->i_cdev, struct kbus, cdev);
++	return 0;
++}
++
++static const struct file_operations kbus_fops = {
++	.owner = THIS_MODULE,
++	.open = kbus_open,
++	.write = kbus_write,
++	.unlocked_ioctl = kbus_ioctl,
++};
++
++static void kbus_reset(struct kbus *kb)
++{
++	gpiod_set_value_cansleep(kb->nrst, 1);
++	usleep_range(2000, 3000);
++	gpiod_set_value_cansleep(kb->nrst, 0);
++	dev_info(&kb->spi->dev, "co-processor reset\n");
++}
++
++static ssize_t kbus_trig_reset_store(struct device *dev, struct device_attribute *attr,
++				     const char *buf, size_t count)
++{
++	struct kbus *kb = dev_get_drvdata(dev);
++	unsigned int val;
++
++	if (kstrtouint(buf, 10, &val) || val != 1)
++		return -EINVAL;
++	mutex_lock(&kb->lock);
++	kbus_reset(kb);
++	mutex_unlock(&kb->lock);
++	return count;
++}
++static DEVICE_ATTR_WO(kbus_trig_reset);
++
++static ssize_t kbus_tty_device_name_show(struct device *dev, struct device_attribute *attr,
++					 char *buf)
++{
++	struct kbus *kb = dev_get_drvdata(dev);
++
++	return sysfs_emit(buf, "%s\n", kb->tty);
++}
++static DEVICE_ATTR_RO(kbus_tty_device_name);
++
++static struct attribute *kbus_attrs[] = {
++	&dev_attr_kbus_trig_reset.attr,
++	&dev_attr_kbus_tty_device_name.attr,
++	NULL
++};
++ATTRIBUTE_GROUPS(kbus);
++
++static const struct class kbus_class = { .name = "wago" };
++
++static int kbus_probe(struct spi_device *spi)
++{
++	struct device *dev = &spi->dev, *node;
++	struct kbus *kb;
++	int ret;
++
++	kb = devm_kzalloc(dev, sizeof(*kb), GFP_KERNEL);
++	if (!kb)
++		return -ENOMEM;
++	kb->tx = devm_kzalloc(dev, KBUS_BUF_LEN, GFP_KERNEL);
++	kb->rx = devm_kzalloc(dev, KBUS_BUF_LEN, GFP_KERNEL);
++	if (!kb->tx || !kb->rx)
++		return -ENOMEM;
++	kb->spi = spi;
++	mutex_init(&kb->lock);
++	init_waitqueue_head(&kb->wq);
++
++	ret = device_property_read_string(dev, "kbus,tty-device", &kb->tty);
++	if (ret)
++		return dev_err_probe(dev, ret, "kbus,tty-device missing\n");
++
++#define KBUS_GPIO(name, flags) \
++	do { \
++		kb->name = devm_gpiod_get(dev, "kbus," #name, flags); \
++		if (IS_ERR(kb->name)) \
++			return dev_err_probe(dev, PTR_ERR(kb->name), "gpio " #name "\n"); \
++	} while (0)
++	KBUS_GPIO(nrst, GPIOD_OUT_HIGH);
++	KBUS_GPIO(nsync, GPIOD_IN);
++	KBUS_GPIO(cmdsel, GPIOD_OUT_HIGH);
++	KBUS_GPIO(nirq, GPIOD_OUT_HIGH);
++	KBUS_GPIO(nerr, GPIOD_IN);
++	KBUS_GPIO(nrdy, GPIOD_IN);
++
++	kb->irq = gpiod_to_irq(kb->nrdy);
++	if (kb->irq < 0)
++		return kb->irq;
++	/* off until user space asks for it */
++	ret = devm_request_irq(dev, kb->irq, kbus_isr,
++			       IRQF_TRIGGER_RISING | IRQF_TRIGGER_FALLING | IRQF_NO_AUTOEN,
++			       "kbus", kb);
++	if (ret)
++		return dev_err_probe(dev, ret, "irq\n");
++
++	spi->bits_per_word = 16;
++	spi->max_speed_hz = KBUS_DEFAULT_SPEED;
++	spi->mode = (spi->mode & ~KBUS_MODE_MASK) | SPI_CPHA;
++	ret = spi_setup(spi);
++	if (ret < 0)
++		return ret;
++
++	/* always leaves the co-processor running */
++	kbus_reset(kb);
++
++	ret = alloc_chrdev_region(&kb->devt, 0, 2, "kbus");
++	if (ret)
++		return ret;
++	cdev_init(&kb->cdev, &kbus_fops);
++	kb->cdev.owner = THIS_MODULE;
++	ret = cdev_add(&kb->cdev, kb->devt, 1);
++	if (ret)
++		goto err_region;
++	node = device_create(&kbus_class, dev, kb->devt, kb, "kbus0");
++	if (IS_ERR(node)) {
++		ret = PTR_ERR(node);
++		goto err_cdev;
++	}
++	kb->sysdev = device_create_with_groups(&kbus_class, dev, MKDEV(0, 0), kb,
++					       kbus_groups, "system");
++	if (IS_ERR(kb->sysdev)) {
++		ret = PTR_ERR(kb->sysdev);
++		goto err_node;
++	}
++	spi_set_drvdata(spi, kb);
++	dev_info(dev, "ready, firmware updates %s\n", allow_fw_update ? "allowed" : "blocked");
++	return 0;
++
++err_node:
++	device_destroy(&kbus_class, kb->devt);
++err_cdev:
++	cdev_del(&kb->cdev);
++err_region:
++	unregister_chrdev_region(kb->devt, 2);
++	return ret;
++}
++
++static void kbus_remove(struct spi_device *spi)
++{
++	struct kbus *kb = spi_get_drvdata(spi);
++
++	device_unregister(kb->sysdev);
++	device_destroy(&kbus_class, kb->devt);
++	cdev_del(&kb->cdev);
++	unregister_chrdev_region(kb->devt, 2);
++}
++
++static const struct of_device_id kbus_of_match[] = {
++	{ .compatible = "wago,spi-kbus" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, kbus_of_match);
++
++static const struct spi_device_id kbus_id[] = {
++	{ "spi-kbus" },
++	{ }
++};
++MODULE_DEVICE_TABLE(spi, kbus_id);
++
++static struct spi_driver kbus_driver = {
++	.driver = {
++		.name = "wago-kbus",
++		.of_match_table = kbus_of_match,
++		.suppress_bind_attrs = true,
++	},
++	.id_table = kbus_id,
++	.probe = kbus_probe,
++	.remove = kbus_remove,
++};
++
++static int __init kbus_init(void)
++{
++	int ret = class_register(&kbus_class);
++
++	if (ret)
++		return ret;
++	ret = spi_register_driver(&kbus_driver);
++	if (ret)
++		class_unregister(&kbus_class);
++	return ret;
++}
++module_init(kbus_init);
++
++static void __exit kbus_exit(void)
++{
++	spi_unregister_driver(&kbus_driver);
++	class_unregister(&kbus_class);
++}
++module_exit(kbus_exit);
++
++MODULE_DESCRIPTION("WAGO PFC KBUS co-processor");
++MODULE_LICENSE("GPL");
