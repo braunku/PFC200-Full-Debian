@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Mask MACs, MAC-derived names, serial numbers and unique IDs.
+sed -E -e 's/\b([0-9A-Fa-f]{1,2}[:-]){5}[0-9A-Fa-f]{1,2}\b/<MAC>/g' -e 's/(switchid )[0-9a-f]{12}/\1<SWITCH_ID>/' -e 's@(/sys/class/net/eth0 .* )[0-9a-f]{12}@\1<SWITCH_ID>@' \
+ -e 's/pfc200v3-[0-9a-fA-F]{6}/pfc200v3-<MAC6>/gI' \
+ -e 's/(mmc-[A-Za-z0-9]+_)0x[0-9a-f]+/\1<SERIAL>/g' \
+ -e 's/\b((serial(number| number|-number)|SERNR|UII|PSN)["_ a-z]*[:=] *)[^ ]+/\1<REDACTED>/gI' \
+ -e 's/(fe80::|f[cd][0-9a-f]{2}:|2[0-9a-f]{3}:)[0-9a-f:]+/<IPV6>/gI' \
+ -e 's/\b(cid|dsn)([:=] *)[0-9a-fx]+/\1\2<REDACTED>/gI'

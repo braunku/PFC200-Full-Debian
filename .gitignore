@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+/.ssh_known_hosts
+/vendor/
+/build/
+/out/
+/docs/device/raw/

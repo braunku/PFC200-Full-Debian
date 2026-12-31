@@ -1,0 +1,3 @@
+#!/bin/sh
+# SSH_ASKPASS helper: prints the password supplied in the environment.
+printf '%s\n' "$PFC_PASS"

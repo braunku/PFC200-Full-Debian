@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Run a command on the test device. Credentials come from .env; the password is
+# passed through the environment, never on the command line.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+set -a; . "$root/.env"; set +a
+export SSH_ASKPASS="$root/scripts/askpass" SSH_ASKPASS_REQUIRE=force
+exec ssh -o StrictHostKeyChecking=accept-new \
+  -o UserKnownHostsFile="$root/.ssh_known_hosts" \
+  -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 \
+  -o ConnectTimeout=10 -o LogLevel=ERROR "$PFC_USER@$PFC_HOST" "$@"
