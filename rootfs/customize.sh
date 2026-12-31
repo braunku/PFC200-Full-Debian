@@ -40,6 +40,8 @@ else
 fi
 chroot "$R" passwd -l root >/dev/null
 chroot "$R" systemctl enable systemd-networkd systemd-resolved systemd-timesyncd ssh pfc200-firstboot pfc200-mac pfc200-serial pfc200-led-ready pfc200-kbus pfc200-iod pfc200-web 2>/dev/null
+# the MQTT broker is switched on in the web page
+chroot "$R" systemctl disable mosquitto 2>/dev/null
 # made on first boot
 rm -f "$R"/etc/ssh/ssh_host_*; : > "$R/etc/machine-id"; rm -f "$R/var/lib/systemd/random-seed"
 chroot "$R" /usr/sbin/pfc200-update-boot
