@@ -7,14 +7,51 @@ the WAGO firmware, power off, take the card out and power on.
 
 **Before you start, disconnect everything the controller controls.** While Debian runs, there is no PLC program.
 
-## What you need
+There are two ways:
+- **[Quick way](#quick-way-directly-on-the-controller):** one command on the controller downloads a ready-made image and writes it to the card in the controller's slot.
+- **[Build it yourself](#build-it-yourself):** for your own changes, or if the controller has no internet.
+
+## Quick way: directly on the controller
+You need a 750-8212 G2 that runs the WAGO firmware from its internal storage, with internet access, and an SD card of
+4 GB or more in its slot. **Everything on the card will be erased.** No PC with Linux is needed, only a program for SSH.
+
+1. Log in to the controller as `root` over SSH.
+2. Run:
+
+       wget -O /tmp/install.sh https://github.com/braunku/PFC200-Full-Debian/releases/latest/download/install.sh
+       sh /tmp/install.sh
+
+3. Type `ERASE` when it asks, then answer the questions: login name, password, SSH public key (optional) and the address of X1.
+   Press Enter at the password for a random one.
+4. Wait until it says `Done`. This takes about 10 minutes, depending on the card and the internet connection.
+5. Write down the login and the **web page setup code** that it shows.
+6. Type `RESTART`. The first start takes about two minutes.
+
+Then log in with `ssh <login name>@<address>` or open `http://<address>`. If SSH warns that the host identification
+changed, run `ssh-keygen -R <address>` on your PC.
+
+What the script does:
+- It refuses other models, a controller that already runs from an SD card, and cards that are too small.
+- It writes only to the SD card and compares the whole card with the expected checksum afterwards.
+- It writes the partition table last. If it is interrupted, the controller ignores the card and starts the WAGO firmware.
+- It copies the three I/O bus files of the WAGO firmware (`/etc/specific/XE164L*.bin`) to the card, so I/O modules work without more steps.
+- The image has no login and no password. Yours is created at the first start from what you typed; only an encrypted form of the password is on the card.
+
+If you want to keep the settings and programs of the WAGO system safe, make a backup first (step 3 below).
+
+If the controller has no internet, you can also write `pfc200-750-8212-debian13.img.xz` from the
+[releases page](https://github.com/braunku/PFC200-Full-Debian/releases) with balenaEtcher (step 4 below). Then you **must** enter
+`LOGIN_USER=` and `SSH_KEY=` in `pfc200.conf` on the card before the first start, or nobody can log in. The I/O bus
+files have to be copied by hand (steps 3 and 8).
+
+## Build it yourself
+### What you need
 - A 750-8212 G2 and a network with a DHCP server
 - An SD card of 4 GB or more. Everything on it will be erased
 - An x86-64 Linux PC with Docker, git and about 20 GB of free space, to build the image
 - Optional: the WAGO service cable, to watch the start-up
 
-There is no ready-made image to download. You build your own, because your SSH key goes into it: the image has no
-password, so nobody else can log in.
+Your SSH key goes into the image. It has no password, so nobody else can log in.
 
 ## 1. Make an SSH key
 

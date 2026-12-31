@@ -4,7 +4,10 @@ Debian 13 (armhf) for one controller: the WAGO PFC200 G2 **750-8212**. It starts
 internal storage alone: take the card out and the WAGO firmware starts again. Not for other models. Not affiliated
 with WAGO.
 
-**[Install it with an SD card](docs/INSTALL.md)**
+**[Install it with an SD card](docs/INSTALL.md)**. With a card in the slot, as `root` on the controller's WAGO firmware:
+
+    wget -O /tmp/install.sh https://github.com/braunku/PFC200-Full-Debian/releases/latest/download/install.sh
+    sh /tmp/install.sh
 
 ![Status page of the web interface](docs/images/web-status.png)
 
@@ -36,6 +39,8 @@ limits the load (default 30). Result: `out/pfc200-750-8212-debian13.img` and its
 | `versions.env` | pinned base image, Debian snapshots, kernel version |
 | `kernel/` | patches on Debian's `linux-source-6.12`, configuration |
 | `packages/` | `pfc200-boot` (boot entry), `pfc200-base` (first boot, network, watchdog, LEDs, RS-485), `pfc200-kbus` (I/O modules, front panel, Modbus server, EtherNet/IP), `pfc200-web` (web pages, MQTT, OPC UA), `pfc200-opcua` (OPC UA server program) |
+| `install/install.sh.in` | the installer that runs on the WAGO firmware |
+| `scripts/release.sh` | builds the public image and `install.sh` for a GitHub release, in `out/release` |
 | `backup.sh` | read-only, verified dump of the internal storage and EEPROM |
 | `test/on-device.sh` | pass/fail per requirement, run on the controller |
 | `test/io-service.py` | Modbus server, manual mode, front panel and EtherNet/IP with simulated modules, run on the PC |

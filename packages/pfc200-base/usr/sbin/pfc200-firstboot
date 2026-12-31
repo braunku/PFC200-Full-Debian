@@ -6,7 +6,9 @@ rootdev=$(findmnt -no SOURCE /)
 
 # pfc200.conf is parsed, never executed.
 conf=$(mktemp -d /run/pfc200.XXXXXX)
-get() { sed -n "s/^$1=//p" "$conf/pfc200.conf" 2>/dev/null | tr -d '\r"' | tail -n1; }
+# install/install.sh leaves its settings on the root filesystem; they win over the ones on the FAT partition.
+own=/var/lib/pfc200/install/settings
+get() { cat "$conf/pfc200.conf" "$own" 2>/dev/null | sed -n "s/^$1=//p" | tr -d '\r"' | tail -n1; }
 mounted=
 if [ "$rootdev" = /dev/mmcblk0p2 ] && mount -t vfat -o ro /dev/mmcblk0p1 "$conf"; then mounted=1; fi
 
@@ -29,6 +31,26 @@ done
 # code for the first visit of the web page; without it a random one is shown on the service port
 code=$(get WEB_SETUP_CODE)
 if [ ${#code} -ge 8 ]; then mkdir -p /etc/pfc200; (umask 077; printf '%s\n' "$code" > /etc/pfc200/web-setup-code); log "web setup code taken from pfc200.conf"; fi
+
+# The ready-made image has no login. Its owner's comes from the installer or, with a key only, from pfc200.conf.
+user=$(get LOGIN_USER); key=$(get SSH_KEY); hash=$(sed -n 's/^PASSWORD_HASH=//p' "$own" 2>/dev/null)
+case $key in ssh-*|ecdsa-*|sk-*) ;; *) key=;; esac
+case $hash in '$6$'*) ;; *) hash=;; esac
+if [ -n "$key$hash" ] && [ -z "$(awk -F: '$3 >= 1000 && $3 < 60000' /etc/passwd)" ]; then
+	case $user in ''|[!a-z]*|*[!a-z0-9_-]*) user=pfc;; esac
+	! id "$user" >/dev/null 2>&1 || user=pfc
+	if useradd -m -s /bin/bash -G sudo,adm,dialout,i2c "$user"; then
+		(umask 227; echo "$user ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/pfc200)
+		if [ -n "$key" ]; then
+			install -d -m 700 -o "$user" -g "$user" "/home/$user/.ssh"
+			printf '%s\n' "$key" > "/home/$user/.ssh/authorized_keys"
+			chown "$user:$user" "/home/$user/.ssh/authorized_keys"; chmod 600 "/home/$user/.ssh/authorized_keys"
+		fi
+		if [ -n "$hash" ]; then printf '%s:%s\n' "$user" "$hash" | chpasswd -e && rm -f /etc/ssh/sshd_config.d/pfc200-keyonly.conf; fi
+		log "login $user created"
+	else log "could not create the login $user"; fi
+fi
+rm -rf /var/lib/pfc200/install
 [ -z "$mounted" ] || umount "$conf"
 
 ssh-keygen -A || exit 1

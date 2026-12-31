@@ -1,10 +1,11 @@
 #!/bin/bash
 # Checks the finished image without hardware. Run from the project: test/check-image.sh
+# PFC_GENERIC=1 checks the public image in out/release.
 # It cannot show that the image boots on a PFC200.
 set -euo pipefail
 if [ $# = 0 ]; then
   cd "$(dirname "$(readlink -f "$0")")/.."
-  exec docker run --rm --privileged -v "$PWD/out:/out:ro" -v "$PWD/build/work/repo:/repo:ro" -v "$PWD/test:/test:ro" pfc200-build /test/check-image.sh outer
+  exec docker run --rm --privileged -e GENERIC="${PFC_GENERIC:-}" -v "$PWD/out${PFC_GENERIC:+/release}:/out:ro" -v "$PWD/build/work/repo:/repo:ro" -v "$PWD/test:/test:ro" pfc200-build /test/check-image.sh outer
 fi
 I=/out/pfc200-750-8212-debian13.img
 bad=0; ok() { echo "PASS  $1"; }; no() { echo "FAIL  $1"; bad=1; }
@@ -29,6 +30,10 @@ if [ "$1" = outer ]; then
   t "DTB console and card aliases" sh -c "fdtget /tmp/devicetree /aliases mmc0 && fdtget /tmp/devicetree /aliases serial0"
   mkdir /tmp/x; debugfs -R "rdump /etc/shadow /tmp/x" /tmp/p2 2>/dev/null; debugfs -R "ls -p /etc/ssh" /tmp/p2 2>/dev/null > /tmp/sshls
   t "no account has a password" sh -c "! awk -F: '\$2 !~ /^[!*]/' /tmp/x/shadow | grep ."
+  if [ -n "${GENERIC:-}" ]; then
+    debugfs -R "rdump /etc/passwd /tmp/x" /tmp/p2 2>/dev/null; debugfs -R "ls -p /home" /tmp/p2 2>/dev/null > /tmp/homels; debugfs -R "ls -p /etc/apt/sources.list.d" /tmp/p2 2>/dev/null > /tmp/aptls
+    t "public image: no login, home folder or private package address" sh -c "! awk -F: '\$3 >= 1000 && \$3 < 60000' /tmp/x/passwd | grep . && ! cut -d/ -f6 /tmp/homels | grep -v '^\.*$' && ! grep pfc200.sources /tmp/aptls"
+  fi
   t "no SSH host keys in the image" sh -c "! grep ssh_host_ /tmp/sshls"
   echo root:100000:65536 | tee /etc/subuid > /etc/subgid
   chmod 644 /tmp/p2; mkdir -m 777 /tmp/ns
