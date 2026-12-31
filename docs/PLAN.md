@@ -49,7 +49,7 @@ build stops if neither an SSH key nor a password is supplied.
    - WAGO's FW30 SD image, tested on a second card. It has the same barebox version as your device.
    - A full backup of your own eMMC and EEPROM. This is the only way back to exact FW31.
 2. **Kernel updates.** `apt upgrade` will update everything from Debian **except the kernel**, which has to
-   come from us. See question 1.
+   come from us, through our own signed apt repository.
 3. **USB** will be reported as "not present" on this model.
 4. **Backup timing.** Copying the eMMC while stock firmware runs from it gives an inconsistent copy. The
    clean way is to boot from an SD card and read the eMMC while it is unmounted. The FW30 recovery card
@@ -71,15 +71,12 @@ build stops if neither an SSH key nor a password is supplied.
   p8 to p10 into one root partition of about 3.3 GiB. Slot 2 stays disabled.
 - This erases `/home` on the eMMC. The exact table will be shown for approval first.
 
-## Open questions
+## Decisions
 
-1. **Kernel updates: how should they arrive?** Recommended: a `.deb` you install by hand, kept as a build
-   output. The alternative is a small signed apt repository that you host, so `apt upgrade` covers the
-   kernel too.
-2. **Do you need KBUS I/O modules?** Recommended: include only the open kernel driver, as a later step.
-   Reading and writing modules would need WAGO's binaries, which conflicts with requirement 5.
-3. **Do you have a serial cable for the service port?** Strongly recommended for the first boot.
-   Without one, a failed boot gives no information.
-4. **Network defaults:** DHCP on both ports, or a static address on one? Recommended: DHCP on both.
-5. **Login:** which SSH public key should be built in, and what user name?
-6. **What is on the device now that you want to keep?** `/home` holds about 184 KB. The backup covers it.
+1. **Kernel updates:** through `apt upgrade`, so the kernel packages need a signed apt repository. Location: open.
+2. **KBUS:** open kernel driver only. No WAGO binaries, so I/O modules will not be usable.
+3. **Serial cable:** available. The first boot will be watched on the service port.
+4. **Network:** DHCP on X1 and X2.
+5. **Login:** SSH public key built in, no password. Which key and user name: open.
+6. **Existing data:** nothing on the device needs keeping. The verified backup is still required, because
+   it is the only route back to exact FW31 and holds the factory data.
