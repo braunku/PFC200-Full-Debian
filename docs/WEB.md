@@ -18,8 +18,8 @@ HTTPS under Setup, or use the pages only in a network you trust. Whoever has the
 | MQTT broker | Mosquitto on the controller: start, users, encryption, and a test client |
 | EtherNet/IP | Adapter for a PLC, and a scanner to test it: see [ETHERNETIP.md](ETHERNETIP.md) |
 | OPC UA | Server with or without encryption, users, certificates: see [OPCUA.md](OPCUA.md) |
-| Logs | System log with search and live view; how many days or megabytes are kept |
-| Storage | Partitions, what uses the space, the boot device, copy to the internal flash |
+| Logs | System log with search and live view, delete entries, send the log to a syslog server |
+| Storage | How full the SD card and the internal flash are, what uses the space, the boot device, copy to the internal flash |
 | Shell | A terminal in the browser, logged in as the normal user |
 | Setup | Names, logo, time, network, RS-232/485, password, HTTPS, restart |
 
@@ -129,8 +129,8 @@ is greyed out on a controller without a serial port, and refused while the Modbu
 ## MQTT
 ![MQTT page](images/web-mqtt.png)
 
-Publishes every channel, the module list and the health of the controller as JSON, and accepts writes. [MQTT.md](MQTT.md) describes
-the topics and messages.
+Publishes every channel, the module list and the health of the controller as JSON, and accepts writes. [Sparkplug B](MQTT.md#sparkplug-b)
+can be switched on beside it or instead. [MQTT.md](MQTT.md) describes the topics and messages.
 
 ## MQTT broker and test client
 ![MQTT broker page](images/web-broker.png)
@@ -148,6 +148,41 @@ itself with one click. [ETHERNETIP.md](ETHERNETIP.md) explains the instances and
 ![OPC UA page](images/web-opcua.png)
 
 The same values and names as MQTT, for SCADA systems and other OPC UA clients. [OPCUA.md](OPCUA.md) describes the nodes and the security settings.
+
+## Logs
+![Logs page](images/web-logs.png)
+
+**Clear** deletes every entry that the filter selects: search text, level, service and time together. With no filter it deletes
+the whole log. The page first shows how many entries that is. The list shows at most 1000 entries, but Clear also deletes the
+matching ones that are not in the list. *Download all* always gives the whole log.
+
+journald itself can only delete whole files. The controller therefore writes the affected files again without the deleted entries,
+and swaps a file only after the new one was checked. This takes about 6 ms per entry, half a minute for 5000 entries. Clear leaves one
+new entry that says how many were deleted and from which address. Entries already sent to a syslog server stay there.
+
+### Syslog server
+| Setting | Choices |
+|---|---|
+| Send by | UDP (port 514), TCP (514), or TCP with TLS (6514) |
+| Format | RFC 5424, or RFC 3164 for older servers |
+| What is sent | everything, or only from a level on |
+| Check the server with | TLS only: public certificate, your own certificate, or no check |
+
+- Sending starts with the moment you switch it on. Older entries are not sent.
+- While the server is away the controller remembers its place and sends the rest later. When a TCP connection breaks, the last few messages may
+  be lost. After a power failure up to five minutes can arrive twice.
+- UDP does not report whether messages arrive. Use *Send test message* and look at the server.
+- UDP and TCP are not encrypted. Log entries can contain names and addresses.
+- With TCP each message is one line; with TLS each has its length in front (RFC 5425). Line breaks inside a message become spaces.
+
+Tested: UDP, TCP, TLS, lost connections and wrong certificates with `test/logs.py`, and TCP from the controller to a PC.
+**Not tested:** any particular syslog product.
+
+## Storage
+![Storage page](images/web-storage.png)
+
+The bar of the disk Debian runs from shows how full Debian is. For the other disk, *used* is everything that is not free, including partitions
+that cannot be read. While Debian runs from the SD card, the internal flash is only read, never mounted.
 
 ## Setup
 ![Setup page](images/web-setup.png)

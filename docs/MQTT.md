@@ -127,6 +127,30 @@ outputs keep their state. They also go off when the MQTT service stops.
 
 This is not a safety function. Use real safety hardware for anything that can hurt somebody.
 
+## Sparkplug B
+Sparkplug B is a standard on top of MQTT. Systems such as Ignition find the controller and its modules by themselves. Switch it on
+on the page **MQTT**, beside the topics above or instead of them.
+
+The controller is an *edge node*, every module is a *device*:
+
+| Topic | Content |
+|---|---|
+| `spBv1.0/PFC200/NBIRTH/plc1`, `NDATA` | `status/…`, `panel/…`, `health/…` |
+| `spBv1.0/PFC200/DBIRTH/plc1/module3`, `DDATA` | `type`, `article`, `description`, `inputs/<channel>`, `outputs/<channel>`, `raw_inputs/…`, `raw_outputs/…` |
+| `spBv1.0/PFC200/DCMD/plc1/module3` | to the controller: `outputs/<channel>`, `raw_outputs/<channel>` |
+| `spBv1.0/PFC200/NCMD/plc1` | to the controller: `Node Control/Rebirth`, `panel/run`, `panel/leds/<led>` |
+| `spBv1.0/PFC200/NDEATH/plc1`, `DDEATH` | the controller or a module is gone |
+
+- `PFC200` is the group and `plc1` the edge node. Both can be changed. The edge node is the node name if you leave it empty.
+- Digital channels are Boolean, analog channels Double with the property `engUnit`, raw words UInt16.
+- A birth message has all values, a data message only those that changed. The *shortest interval* applies here too.
+- The same [rules for writing](#who-may-write) apply. If one metric of a command is wrong, nothing of it is written.
+  Sparkplug has no answer to a command: a refused one is shown on the MQTT page and in the log.
+- **Primary host:** with a host ID set, the controller sends only while that host reports `online` on `spBv1.0/STATE/<host ID>`.
+  When the host goes offline, the controller sends NDEATH and connects again. Leave it empty if you are not sure.
+- The Sparkplug connection is separate from the normal one, because each needs its own last will. Outputs go off only when both are lost.
+- Not supported: aliases, templates, data sets, and storing values while the connection is lost.
+
 ## Try it
 ```sh
 sudo apt install mosquitto-clients
@@ -174,4 +198,6 @@ and can subscribe and publish.
 ## What was tested
 - With hardware: one 750-530 with the broker on the controller; writing, reading, and locking by Modbus.
 - With simulated modules on the controller: `test/mqtt.py`, all module types, wrong messages, lost connection, restart, front panel.
-- **Not tested:** analog modules on a real bus, and brokers other than Mosquitto.
+- Sparkplug B with simulated modules: `test/sparkplug.py` on the PC, and births and data from the controller. The messages were read and written with Google's
+  protobuf library and the official format definition. This was not the Eclipse compatibility test (TCK).
+- **Not tested:** analog modules on a real bus, brokers other than Mosquitto, and Sparkplug B with Ignition or another real host.

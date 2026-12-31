@@ -16,9 +16,9 @@ Runs on a real 750-8212. Experimental: do not control real equipment with it.
 | Debian packages with `apt`, gcc, Python, SSH | RS-232/485 data (switching the mode works) |
 | Ethernet X1 and X2, each with its own address | Restart by the watchdog after a crash |
 | Serial console, SD card, internal storage, clock, LEDs | Input, analog and special I/O modules |
-| [Web pages](docs/WEB.md) on port 80: status, settings, logs, shell | Modbus RTU with a real device |
+| [Web pages](docs/WEB.md) on port 80: status, settings, logs with syslog server, shell | Modbus RTU with a real device |
 | [RUN/STOP switch and USR LEDs](docs/PANEL.md) | [EtherNet/IP adapter](docs/ETHERNETIP.md) with a real PLC; it works with our own scanner |
-| I/O modules: web page, [MQTT](docs/MQTT.md), [OPC UA](docs/OPCUA.md), Modbus TCP server, Python; tested with one 750-530 | Starting from the internal storage; the copy was tested on a disk image only |
+| I/O modules: web page, [MQTT](docs/MQTT.md) with [Sparkplug B](docs/MQTT.md#sparkplug-b), [OPC UA](docs/OPCUA.md), Modbus TCP server, Python; tested with one 750-530 | Starting from the internal storage; the copy was tested on a disk image only |
 
 There is no CODESYS runtime: this replaces the WAGO software.
 
@@ -40,6 +40,8 @@ limits the load (default 30). Result: `out/pfc200-750-8212-debian13.img` and its
 | `test/on-device.sh` | pass/fail per requirement, run on the controller |
 | `test/io-service.py` | Modbus server, manual mode, front panel and EtherNet/IP with simulated modules, run on the PC |
 | `test/opcua.py` | OPC UA with simulated modules, run on the PC |
+| `test/sparkplug.py` | Sparkplug B with simulated modules, run on the PC |
+| `test/logs.py` | deleting log entries and the syslog connection, run in a Debian container |
 | `test/mqtt.py` | MQTT with simulated modules, run on the controller |
 | `docs/` | [**install guide**](docs/INSTALL.md), [web pages](docs/WEB.md), [front panel](docs/PANEL.md), [MQTT](docs/MQTT.md), [OPC UA](docs/OPCUA.md), [EtherNet/IP](docs/ETHERNETIP.md), [**KBUS programming guide**](docs/KBUS.md), [back to WAGO](docs/RECOVERY.md), [boot chain](docs/BOOT.md), [plan](docs/PLAN.md) |
 

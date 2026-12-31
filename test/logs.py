@@ -24,6 +24,7 @@ def snapshot(*a): return [json.loads(l) for l in subprocess.run(['journalctl', '
 def num(e): m = e['MESSAGE']; return int((m if isinstance(m, str) else bytes(m).decode(errors='replace')).split()[1])
 
 files = [make(0, 500), make(500, 500), make(1000, 500)]; old = snapshot(); check('1500 entries', len(old) == 1500, len(old))
+t = [x['t'] for x in system.logs({'search': 'entry', 'lines': 50})]; check('a search lists the newest 50, in order', len(t) == 50 and t == sorted(t) and t[-1] == max(int(e['__REALTIME_TIMESTAMP']) for e in old) // 1000)
 def deletes(what, q, gone):
     global old
     n = journal.count(q); want = [e for e in old if not gone(num(e), e)]; k = journal.clear(q); new = snapshot()

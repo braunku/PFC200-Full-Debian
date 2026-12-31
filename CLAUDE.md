@@ -6,6 +6,7 @@ Debian 13 armhf for the WAGO PFC200 G2 750-8212. Only this model; never mix in f
 - `./build.sh` builds everything in a container; `test/check-image.sh` checks the result
 - `test/io-service.py` tests Modbus, manual mode, front panel and EtherNet/IP on the PC with simulated modules
 - `test/opcua.py SERVER` tests OPC UA on the PC with asyncua; compile `packages/pfc200-opcua/src` for the PC first
+- `test/sparkplug.py PROTO` and `test/logs.py` run as root in a Debian container; the first lines of each file name the packages they need
 - `test/mqtt.py` tests the MQTT bridge with simulated modules; it runs on the controller
 - `scripts/pfc-ssh 'cmd' </dev/null` runs a command on the test device (credentials in `.env`)
 - After changing `kernel/`, raise `PFC_KERNEL_REVISION` in `versions.env`; after changing `packages/`, raise that package's version
@@ -26,7 +27,9 @@ Debian 13 armhf for the WAGO PFC200 G2 750-8212. Only this model; never mix in f
   `kbus_map.py` turns bus frames into the process image; it was compared with WAGO's library, see docs/WEB.md.
 - `pfc200-web` runs as root on port 80. No default password. Text from the system goes into the page with `textContent`, never as HTML.
 - `pfc200-mqtt` (`pfc200web/mqtt.py`) connects the I/O service to a broker; docs/MQTT.md is the API and must match. The names and rules
-  that MQTT and OPC UA share are in `nodeio.Node`.
+  that MQTT, Sparkplug B and OPC UA share are in `nodeio.Node`. `sparkplug.py` is the edge node, with its own connection and its own small protobuf code.
+- `pfc200-syslog` (`pfc200web/forward.py`) sends the journal to a syslog server, without root. `journal.py` deletes entries by rewriting journal files;
+  the entries must keep their sequence ID and numbers, or `journalctl` hides some of them where the clock jumped. `PFC200_JOURNAL` = other directory for tests.
 - Only one writer at a time: manual mode, then the setting `writer`; `auto` = Modbus, EtherNet/IP, OPC UA, MQTT, the first that is on. MQTT and OPC UA
   hold their outputs with a lease, so they go off when the service dies.
 - `pfc200panel.py` (in `pfc200-iod`) reads the RUN/STOP switch and is the only writer of the LEDs. STOP holds services back with flag files in

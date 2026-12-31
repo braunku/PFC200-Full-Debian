@@ -235,7 +235,7 @@ def logs(q):
         m = j.get('MESSAGE') or ''
         if isinstance(m, list): m = bytes(m).decode(errors='replace')
         out.append({'t': int(j['__REALTIME_TIMESTAMP']) // 1000, 'p': int(j.get('PRIORITY', 6)), 'who': j.get('SYSLOG_IDENTIFIER') or j.get('_COMM') or '', 'm': m, 'c': j['__CURSOR']})
-    return out
+    return out[::-1] if q.get('search') else out         # journalctl -g with -n gives the newest first
 
 def log_settings():
     t = read(JOURNALD); g = lambda k: re.search(rf'^{k}=(\d+)', t, re.M)
