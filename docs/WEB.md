@@ -10,9 +10,11 @@ HTTPS under Setup, or use the pages only in a network you trust. Whoever has the
 | Page | What it does |
 |---|---|
 | Status | Health checks, open ports, and processor, memory and storage use over the last 10 minutes, hour or day |
-| I/O modules | Picture of the node with live LEDs, values of every channel, manual mode |
-| Modbus server | Makes the controller answer like a WAGO Modbus TCP coupler. Off until you switch it on |
+| I/O modules | Picture of the node with live LEDs, a card for every module with all its values, manual mode |
+| Modbus server | Makes the controller answer like a WAGO coupler, by TCP, RTU or both. Off until you switch it on |
 | Modbus client | Sends requests to any device by TCP, or by RTU on the serial port, and shows the raw frames |
+| MQTT | Publishes the modules and the state of the controller, and accepts writes: see [MQTT.md](MQTT.md) |
+| MQTT broker | Mosquitto on the controller: start, users, encryption, and a test client |
 | Logs | System log with search and live view; how many days or megabytes are kept |
 | Storage | Partitions, what uses the space, the boot device, copy to the internal flash |
 | Shell | A terminal in the browser, logged in as the normal user |
@@ -26,26 +28,31 @@ one, so a wrong address cannot lock you out.
 ## Manual mode
 ![I/O modules page in manual mode](images/web-io.png)
 
-Manual mode switches real outputs. While it is on, Modbus clients cannot write (exception 6). All outputs go off when
+Manual mode switches real outputs. While it is on, Modbus (exception 6) and MQTT cannot write. All outputs go off when
 you end it, when you leave the page, or 15 seconds after the browser stops answering.
 
-Digital modules report only their size, not their article number, so the page shows "8DO" for a 750-530.
+Digital modules report only their size, not their article number, so the page shows a likely one,
+for example "750-530 or similar". You can change these labels under Setup.
 
-## Modbus TCP server
+## Modbus server
 ![Modbus server page](images/web-server.png)
 
-Function codes 1, 2, 3, 4, 5, 6, 11, 15, 16, 22 and 23. Modbus has no password: while the server is on, every device in the
-network can write the outputs.
+Function codes 1, 2, 3, 4, 5, 6, 11, 15, 16, 22 and 23. TCP and RTU can run at the same time and work on
+the same data. Modbus has no password: while a server is on, every device that reaches it can write the outputs.
+
+Modbus RTU uses the serial port X3; the Modbus client cannot use it at the same time. RS-232 or RS-485 is chosen under Setup.
 
 The process image is built like in a coupler: first the words of the analog and special modules, then the digital bits,
 each in the order of the modules. Bit addresses count digital channels only.
+**Inputs start at 0, outputs at 512 (`0x0200`)**, for registers and for bits.
 
 | Address | Content |
 |---|---|
-| `0x0000`-`0x00FF` | reading gives inputs, writing sets outputs |
-| `0x0200`-`0x02FF` | outputs, read back or write |
+| registers 0-255 (`0x0000`) | inputs |
+| registers 512-767 (`0x0200`) | outputs, write and read back |
 | `0x6000`-`0x62FB`, `0x7000`-`0x72FB` | the same from word 256 on |
-| bits `0x0000`-`0x01FF`, `0x0200`-`0x03FF` | digital inputs or coils, coil read-back |
+| bits 0-511 (`0x0000`) | digital inputs |
+| bits 512-1023 (`0x0200`) | digital outputs, write and read back |
 | bits `0x8000`-`0x85F7`, `0x9000`-`0x95F7` | the same from bit 512 on |
 | `0x1000`-`0x100B` | watchdog |
 | `0x1020`-`0x1025` | error code and argument; size in bits of analog out, analog in, digital out, digital in |
@@ -53,6 +60,8 @@ each in the order of the modules. Bit addresses count digital channels only.
 | `0x2000`-`0x2023` | constants, firmware, series, article number, texts |
 | `0x2030`-`0x2033` | module list; the first word is the controller, `8212` or a coupler number you choose |
 | `0x2040` | write `0x55AA` or `0xAA55` to restart the I/O (Debian keeps running) |
+
+As on a WAGO coupler, a write to an address from 0 to 255 (bits: 0 to 511) also reaches the outputs, because inputs cannot be written.
 
 **Watchdog:** write the time (0.1 s) to `0x1000`, the function codes that keep it alive to `0x1001` (bit 0 = FC 1), then a
 non-zero value to `0x1003` to start it. When it runs out, all outputs go off and requests get exception 4 until a new
@@ -68,7 +77,7 @@ The map follows the manual of the 750-341. The manual of the 750-352/362 could n
 
 ### What was tested
 - With hardware: one 750-530, by web page and Modbus.
-- Without hardware: `test/io-service.py` checks the Modbus server with simulated modules. The position of every process data
+- Without hardware: `test/io-service.py` checks the Modbus server, TCP and RTU, with simulated modules. The position of every process data
   bit was compared with WAGO's own library for several hundred made-up module combinations.
 - **Not tested:** input, analog and special modules on a real bus, and Modbus RTU with a real device. Compare the first values you read with a meter.
 

@@ -5,6 +5,7 @@ Debian 13 armhf for the WAGO PFC200 G2 750-8212. Only this model; never mix in f
 ## Commands
 - `./build.sh` builds everything in a container; `test/check-image.sh` checks the result
 - `test/io-service.py` tests the Modbus server and manual mode on the PC with simulated modules
+- `test/mqtt.py` tests the MQTT bridge with simulated modules; it runs on the controller
 - `scripts/pfc-ssh 'cmd' </dev/null` runs a command on the test device (credentials in `.env`)
 - After changing `kernel/`, raise `PFC_KERNEL_REVISION` in `versions.env`; after changing `packages/`, raise that package's version
 - Personal settings (`APT_REPO_URL`, login) go in `local.env`, which is not in git. The repository is public.
@@ -22,6 +23,9 @@ Debian 13 armhf for the WAGO PFC200 G2 750-8212. Only this model; never mix in f
 - `pfc200-iod` (package `pfc200-kbus`) is the only program that uses `/dev/kbus0`. Others go through its socket `/run/pfc200-iod.sock`.
   `kbus_map.py` turns bus frames into the process image; it was compared with WAGO's library, see docs/WEB.md.
 - `pfc200-web` runs as root on port 80. No default password. Text from the system goes into the page with `textContent`, never as HTML.
+- `pfc200-mqtt` (`pfc200web/mqtt.py`) connects the I/O service to a broker; docs/MQTT.md is the API and must match. Only one writer at a
+  time: manual mode, then Modbus, then MQTT. MQTT holds its outputs with a lease, so they go off when it dies.
+- `PFC200_ETC`, `PFC200_WEB_PORT`, `PFC200_IOD_SOCKET` start a second web page for tests without touching the user's settings.
 - `pfc200-copy-to-flash` writes the internal storage: never run it on a real controller without approval. Test it with a loop device (`PFC200_TEST_FLASH`).
 
 ## Hardware facts (sources in docs/BOOT.md)
