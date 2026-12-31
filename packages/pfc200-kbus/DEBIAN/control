@@ -7,7 +7,8 @@ Priority: optional
 Depends: python3, systemd, udev, linux-image-pfc200 (>= 6.12.122-3)
 Description: I/O module bus (KBUS) of the WAGO PFC200 G2 (750-8212)
  Starts the bus co-processor at boot, keeps the modules running, and offers them to
- Python programs, to the web pages and as a Modbus TCP and RTU server (off by default).
+ Python programs, to the web pages, as a Modbus TCP and RTU server and as an EtherNet/IP
+ adapter (both off by default). Also runs the RUN/STOP switch and the USR LEDs.
  The co-processor program is WAGO's and not included: copy XE164L1.bin,
  XE164L2.bin and XE164L3.bin from /etc/specific of the stock firmware to
  /var/lib/pfc200-kbus. Without them the service does nothing.
