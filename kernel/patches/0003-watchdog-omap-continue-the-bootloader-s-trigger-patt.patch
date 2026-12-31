@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: pfc200 <pfc200@localhost>
+Date: Wed, 30 Dec 2026 17:43:26 -0800
+Subject: [PATCH 3/8] watchdog: omap: continue the bootloader's trigger pattern
+ (from WAGO w05.08.01)
+
+---
+ drivers/watchdog/omap_wdt.c | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/watchdog/omap_wdt.c b/drivers/watchdog/omap_wdt.c
+index b6e0236..c24f044 100644
+--- a/drivers/watchdog/omap_wdt.c
++++ b/drivers/watchdog/omap_wdt.c
+@@ -85,6 +85,13 @@ static void omap_wdt_reload(struct omap_wdt_dev *wdev)
+ 	/* reloaded WCRR from WLDR */
+ }
+ 
++static void omap_wdt_init_trgr_pattern(struct omap_wdt_dev *wdev)
++{
++	void __iomem    *base = wdev->base;
++
++	wdev->wdt_trgr_pattern = readl_relaxed(base + OMAP_WATCHDOG_TGR);
++}
++
+ static void omap_wdt_enable(struct omap_wdt_dev *wdev)
+ {
+ 	void __iomem *base = wdev->base;
+@@ -238,7 +245,6 @@ static int omap_wdt_probe(struct platform_device *pdev)
+ 
+ 	wdev->omap_wdt_users	= false;
+ 	wdev->dev		= &pdev->dev;
+-	wdev->wdt_trgr_pattern	= 0x1234;
+ 	mutex_init(&wdev->lock);
+ 
+ 	/* reserve static register mappings */
+@@ -253,6 +259,8 @@ static int omap_wdt_probe(struct platform_device *pdev)
+ 	wdev->wdog.timeout = TIMER_MARGIN_DEFAULT;
+ 	wdev->wdog.parent = &pdev->dev;
+ 
++	omap_wdt_init_trgr_pattern(wdev);
++
+ 	watchdog_init_timeout(&wdev->wdog, timer_margin, &pdev->dev);
+ 
+ 	watchdog_set_nowayout(&wdev->wdog, nowayout);

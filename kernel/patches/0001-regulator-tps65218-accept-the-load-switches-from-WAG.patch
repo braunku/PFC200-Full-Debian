@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: pfc200 <pfc200@localhost>
+Date: Wed, 30 Dec 2026 17:43:26 -0800
+Subject: [PATCH 1/8] regulator: tps65218: accept the load switches (from WAGO
+ w05.08.01)
+
+---
+ drivers/regulator/tps65218-regulator.c | 12 ++++++------
+ include/linux/mfd/tps65218.h           |  6 ++++++
+ 2 files changed, 12 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/regulator/tps65218-regulator.c b/drivers/regulator/tps65218-regulator.c
+index f44b576..e801e38 100644
+--- a/drivers/regulator/tps65218-regulator.c
++++ b/drivers/regulator/tps65218-regulator.c
+@@ -93,7 +93,7 @@ static int tps65218_pmic_enable(struct regulator_dev *dev)
+ 	struct tps65218 *tps = rdev_get_drvdata(dev);
+ 	int rid = rdev_get_id(dev);
+ 
+-	if (rid < TPS65218_DCDC_1 || rid > TPS65218_LDO_1)
++	if (!TPS65218_REG_ID_VALID(rid))
+ 		return -EINVAL;
+ 
+ 	/* Enable the regulator and password protection is level 1 */
+@@ -107,7 +107,7 @@ static int tps65218_pmic_disable(struct regulator_dev *dev)
+ 	struct tps65218 *tps = rdev_get_drvdata(dev);
+ 	int rid = rdev_get_id(dev);
+ 
+-	if (rid < TPS65218_DCDC_1 || rid > TPS65218_LDO_1)
++	if (!TPS65218_REG_ID_VALID(rid))
+ 		return -EINVAL;
+ 
+ 	/* Disable the regulator and password protection is level 1 */
+@@ -118,9 +118,9 @@ static int tps65218_pmic_disable(struct regulator_dev *dev)
+ static int tps65218_pmic_set_suspend_enable(struct regulator_dev *dev)
+ {
+ 	struct tps65218 *tps = rdev_get_drvdata(dev);
+-	unsigned int rid = rdev_get_id(dev);
++	int rid = rdev_get_id(dev);
+ 
+-	if (rid > TPS65218_LDO_1)
++	if (!TPS65218_REG_ID_VALID(rid))
+ 		return -EINVAL;
+ 
+ 	return tps65218_clear_bits(tps, dev->desc->bypass_reg,
+@@ -131,9 +131,9 @@ static int tps65218_pmic_set_suspend_enable(struct regulator_dev *dev)
+ static int tps65218_pmic_set_suspend_disable(struct regulator_dev *dev)
+ {
+ 	struct tps65218 *tps = rdev_get_drvdata(dev);
+-	unsigned int rid = rdev_get_id(dev);
++	int rid = rdev_get_id(dev);
+ 
+-	if (rid > TPS65218_LDO_1)
++	if (!TPS65218_REG_ID_VALID(rid))
+ 		return -EINVAL;
+ 
+ 	/*
+diff --git a/include/linux/mfd/tps65218.h b/include/linux/mfd/tps65218.h
+index 2946be2..149bb51 100644
+--- a/include/linux/mfd/tps65218.h
++++ b/include/linux/mfd/tps65218.h
+@@ -206,8 +206,14 @@ enum tps65218_regulator_id {
+ 	/* LS's */
+ 	TPS65218_LS_2,
+ 	TPS65218_LS_3,
++
++#define TPS65218_REGULATOR_FIRST	TPS65218_DCDC_1
++#define TPS65218_REGULATOR_LAST		TPS65218_LS_3
+ };
+ 
++#define TPS65218_REG_ID_VALID(rid)						\
++	((rid) >= TPS65218_REGULATOR_FIRST && (rid) <= TPS65218_REGULATOR_LAST)
++
+ #define TPS65218_MAX_REG_ID		TPS65218_LDO_1
+ 
+ /* Number of step-down converters available */

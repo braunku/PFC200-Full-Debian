@@ -1,0 +1,2389 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: pfc200 <pfc200@localhost>
+Date: Wed, 30 Dec 2026 17:43:27 -0800
+Subject: [PATCH 8/8] ARM: dts: add WAGO PFC200 G2 750-8212 (from WAGO
+ w05.08.01)
+
+---
+ arch/arm/boot/dts/ti/omap/Makefile            |    1 +
+ .../boot/dts/ti/omap/am335x-pfc-750_8212.dts  |   85 ++
+ .../boot/dts/ti/omap/am335x-pfc-750_821x.dtsi |  390 ++++++
+ .../dts/ti/omap/am335x-pfc-750_8xxx-kbus.dtsi |   26 +
+ .../ti/omap/am335x-pfc-750_8xxx-ksz8863.dtsi  |   54 +
+ .../dts/ti/omap/am335x-pfc-750_8xxx-leds.dtsi |  229 ++++
+ .../ti/omap/am335x-pfc-750_8xxx-nvram.dtsi    |   14 +
+ .../ti/omap/am335x-pfc-750_8xxx-uart1.dtsi    |   33 +
+ arch/arm/boot/dts/ti/omap/am335x-pfc.dtsi     |  335 ++++++
+ arch/arm/boot/dts/ti/omap/am33xx-l4.dtsi      |   16 +-
+ arch/arm/boot/dts/ti/omap/am33xx-pinfunc.h    | 1064 +++++++++++++++++
+ arch/arm/boot/dts/ti/omap/am33xx.dtsi         |    4 +
+ 12 files changed, 2250 insertions(+), 1 deletion(-)
+ create mode 100644 arch/arm/boot/dts/ti/omap/am335x-pfc-750_8212.dts
+ create mode 100644 arch/arm/boot/dts/ti/omap/am335x-pfc-750_821x.dtsi
+ create mode 100644 arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-kbus.dtsi
+ create mode 100644 arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-ksz8863.dtsi
+ create mode 100644 arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-leds.dtsi
+ create mode 100644 arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-nvram.dtsi
+ create mode 100644 arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-uart1.dtsi
+ create mode 100644 arch/arm/boot/dts/ti/omap/am335x-pfc.dtsi
+ create mode 100644 arch/arm/boot/dts/ti/omap/am33xx-pinfunc.h
+
+diff --git a/arch/arm/boot/dts/ti/omap/Makefile b/arch/arm/boot/dts/ti/omap/Makefile
+index 95c6813..19f5e3b 100644
+--- a/arch/arm/boot/dts/ti/omap/Makefile
++++ b/arch/arm/boot/dts/ti/omap/Makefile
+@@ -109,6 +109,7 @@ dtb-$(CONFIG_SOC_AM33XX) += \
+ 	am335x-netcom-plus-8xx.dtb \
+ 	am335x-pdu001.dtb \
+ 	am335x-pepper.dtb \
++	am335x-pfc-750_8212.dtb \
+ 	am335x-phycore-rdk.dtb \
+ 	am335x-pocketbeagle.dtb \
+ 	am335x-regor-rdk.dtb \
+diff --git a/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8212.dts b/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8212.dts
+new file mode 100644
+index 0000000..2bb2f11
+--- /dev/null
++++ b/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8212.dts
+@@ -0,0 +1,85 @@
++/*
++ * Copyright (C) 2019 WAGO Kontakttechnik GmbH & Co. KG - https://www.wago.com/
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 as
++ * published by the Free Software Foundation.
++ */
++/dts-v1/;
++
++#include "am335x-pfc-750_821x.dtsi"
++#include "am335x-pfc-750_8xxx-ksz8863.dtsi"
++#include "am335x-pfc-750_8xxx-uart1.dtsi"
++
++/ {
++	model = "WAGO PFC200 750-8212";
++	compatible = "wago,am335x-pfc-750_821x-000c", "wago,am335x-pfc", "ti,am33xx";
++};
++
++&aes {
++	status = "okay";
++};
++
++&bitbang_mdio0_sw {
++	status = "okay";
++};
++
++&elm {
++	status = "okay";
++};
++
++&gpmc {
++	status = "okay";
++};
++
++&i2c0 {
++	status = "okay";
++};
++
++&kbus0 {
++	status = "okay";
++};
++
++&ksz8863_switch {
++	status = "okay";
++};
++
++&mac_sw {
++	status = "okay";
++};
++
++&mmc1 {
++	status = "okay";
++};
++
++&mmc2 {
++	status = "okay";
++};
++
++&oms {
++	status = "okay";
++};
++
++&sham {
++	status = "okay";
++};
++
++&spi0 {
++	status = "okay";
++};
++
++&uart0 {
++	status = "okay";
++};
++
++&uart1 {
++	status = "okay";
++};
++
++&uart5 {
++	status = "okay";
++};
++
++&watchdog {
++	status = "okay";
++};
+diff --git a/arch/arm/boot/dts/ti/omap/am335x-pfc-750_821x.dtsi b/arch/arm/boot/dts/ti/omap/am335x-pfc-750_821x.dtsi
+new file mode 100644
+index 0000000..89f0d4a
+--- /dev/null
++++ b/arch/arm/boot/dts/ti/omap/am335x-pfc-750_821x.dtsi
+@@ -0,0 +1,390 @@
++/*
++ * Copyright (C) 2019 WAGO Kontakttechnik GmbH & Co. KG - https://www.wago.com/
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 as
++ * published by the Free Software Foundation.
++ */
++
++#include "am335x-pfc.dtsi"
++#include "am335x-pfc-750_8xxx-leds.dtsi"
++#include "am335x-pfc-750_8xxx-nvram.dtsi"
++#include "am335x-pfc-750_8xxx-kbus.dtsi"
++
++/ {
++	memory {
++		device_type = "memory";
++		reg = <0x80000000 0x20000000>; /* 512 MB */
++	};
++};
++
++&cpu_0 {
++	operating-points = <
++		1000000  1325000
++		 800000  1260000
++		 720000  1200000
++		 600000  1100000
++		 300000  950000
++	>;
++};
++
++&am33xx_pinmux {
++	pinctrl-names = "default";
++	pinctrl-0 = <
++		&gpio0_pins
++		&gpio1_pins
++	>;
++
++	watchdog_pins: pinmux_watchdog_pins {
++		pinctrl-single,pins = <
++			AM33XX_EMU1_GPIO3_8(PIN_OUTPUT_PULLDOWN)
++		>;
++	};
++
++	uart1_pins: pinmux_uart1_pins {
++		pinctrl-single,pins = <
++			AM33XX_UART1_TXD(PIN_OUTPUT_PULLUP | SLEWCTRL_SLOW)
++			AM33XX_UART1_RXD(PIN_INPUT_PULLUP)
++			AM33XX_UART1_CTSN(PIN_INPUT_PULLUP)
++			AM33XX_UART1_RTSN(PIN_OUTPUT_PULLUP | SLEWCTRL_SLOW)
++			AM33XX_MCASP0_FSR_GPIO3_19(PIN_OUTPUT_PULLUP | SLEWCTRL_SLOW)
++		>;
++	};
++
++	uart5_pins: pinmux_uart5_pins {
++		pinctrl-single,pins = <
++			AM33XX_MII1_RX_DV_UART5_TXD(PIN_OUTPUT | SLEWCTRL_SLOW)
++			AM33XX_LCD_DATA14_UART5_RXD(PIN_INPUT_PULLUP)
++		>;
++	};
++
++	spi0_pins: pinmux_spi0_pins {
++		pinctrl-single,pins = <
++			AM33XX_SPI0_SCLK(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_SPI0_D0(PIN_INPUT)
++			AM33XX_SPI0_D1(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_SPI0_CS0(PIN_OUTPUT_PULLUP | SLEWCTRL_SLOW)
++		>;
++
++	};
++
++	spi1_pins: pinmux_spi1_pins {
++		pinctrl-single,pins = <
++			AM33XX_UART0_CTSN_SPI1_D0(PIN_INPUT)
++			AM33XX_UART0_RTSN_SPI1_D1(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_MCASP0_ACLKX_SPI1_SCLK(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_ECAP0_IN_PWM0_OUT_SPI1_CS1(PIN_OUTPUT_PULLUP | SLEWCTRL_SLOW)
++		>;
++	};
++
++	sdcard_cd_pins: pinmux_sdcard_cd_pins {
++		pinctrl-single,pins = <
++			AM33XX_GPMC_A3_GPIO1_19(PIN_INPUT_PULLUP)
++		>;
++	};
++
++	sdcard_wp_pins: pinmux_sdcard_wp_pins {
++		pinctrl-single,pins = <
++			AM33XX_GPMC_ADVN_ALE_GPIO2_2(PIN_INPUT_PULLUP)
++		>;
++	};
++
++	emmc_pins: pinmux_emmc_pins {
++		pinctrl-single,pins = <
++			AM33XX_GPMC_CSN1_MMC1_CLK(PIN_INPUT_PULLUP | SLEWCTRL_FAST)
++			AM33XX_GPMC_CSN2_MMC1_CMD(PIN_INPUT_PULLUP | SLEWCTRL_FAST)
++			AM33XX_MII1_TX_CLK_MMC1_DAT0(PIN_INPUT_PULLUP | SLEWCTRL_FAST)
++			AM33XX_MII1_RX_CLK_MMC1_DAT1(PIN_INPUT_PULLUP | SLEWCTRL_FAST)
++			AM33XX_MII1_RXD3_MMC1_DAT2(PIN_INPUT_PULLUP | SLEWCTRL_FAST)
++			AM33XX_MII1_RXD2_MMC1_DAT3(PIN_INPUT_PULLUP | SLEWCTRL_FAST)
++		>;
++	};
++
++	gpmc_data_pins: pinmux_gpmc_data_pins {
++		pinctrl-single,pins = <
++			AM33XX_GPMC_AD0(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_GPMC_AD1(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_GPMC_AD2(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_GPMC_AD3(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_GPMC_AD4(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_GPMC_AD5(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_GPMC_AD6(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_GPMC_AD7(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_GPMC_AD8(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_GPMC_AD9(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_GPMC_AD10(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_GPMC_AD11(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_GPMC_AD12(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_GPMC_AD13(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_GPMC_AD14(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_GPMC_AD15(PIN_INPUT_PULLDOWN | SLEWCTRL_SLOW)
++		>;
++	};
++
++	gpmc_addr_pins: pinmux_gpmc_addr_pins {
++		pinctrl-single,pins = <
++			AM33XX_LCD_DATA0_GPMC_A0(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_LCD_DATA1_GPMC_A1(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_LCD_DATA2_GPMC_A2(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_LCD_DATA3_GPMC_A3(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_LCD_DATA4_GPMC_A4(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_LCD_DATA5_GPMC_A5(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_LCD_DATA6_GPMC_A6(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_LCD_DATA7_GPMC_A7(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_LCD_VSYNC_GPMC_A8(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_LCD_HSYNC_GPMC_A9(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_LCD_PCLK_GPMC_A10(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_LCD_AC_BIAS_EN_GPMC_A11(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_LCD_DATA8_GPMC_A12(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_LCD_DATA9_GPMC_A13(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_LCD_DATA10_GPMC_A14(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_LCD_DATA11_GPMC_A15(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_LCD_DATA12_GPMC_A16(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++			AM33XX_LCD_DATA13_GPMC_A17(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++		>;
++	};
++
++	gpmc_ctrl_pins: pinmux_gpmc_ctrl_pins {
++		pinctrl-single,pins = <
++			/* GPMC CONTROL */
++			AM33XX_GPMC_OEN_REN(PIN_OUTPUT_PULLUP | SLEWCTRL_SLOW)
++			AM33XX_GPMC_WEN(PIN_OUTPUT_PULLUP | SLEWCTRL_SLOW)
++			AM33XX_GPMC_WAIT0_GPMC_CSN4(PIN_OUTPUT_PULLUP | SLEWCTRL_SLOW)
++			AM33XX_GPMC_BEN0_CLE(PIN_OUTPUT_PULLUP | SLEWCTRL_SLOW)
++			AM33XX_GPMC_BEN1(PIN_OUTPUT_PULLUP | SLEWCTRL_SLOW)
++			AM33XX_GPMC_CLK_GPMC_WAIT1(PIN_INPUT_PULLUP)
++		>;
++	};
++
++	rmii2_pins: pinmux_rmii2_pins {
++		pinctrl-single,pins = <
++			/* RMII 2 */
++			AM33XX_GPMC_A0_RMII2_TXEN(PIN_OUTPUT | SLEWCTRL_FAST)
++			AM33XX_GPMC_A4_RMII2_TXD1(PIN_OUTPUT | SLEWCTRL_FAST)
++			AM33XX_GPMC_A5_RMII2_TXD0(PIN_OUTPUT | SLEWCTRL_FAST)
++			AM33XX_GPMC_A10_RMII2_RXD1(PIN_INPUT)
++			AM33XX_GPMC_A11_RMII2_RXD0(PIN_INPUT)
++			AM33XX_MII1_COL_RMII2_REFCLK(PIN_INPUT)
++			AM33XX_GPMC_CSN3_RMII2_CRS_DV(PIN_INPUT)
++		>;
++	};
++
++	rmii2_sleep_pins: pinmux_rmii2_sleep_pins {
++		pinctrl-single,pins = <
++			/* RMII 2 */
++			AM33XX_GPMC_A0_RMII2_TXEN(PIN_OUTPUT | SLEWCTRL_FAST)
++			AM33XX_GPMC_A4_RMII2_TXD1(PIN_OUTPUT | SLEWCTRL_FAST)
++			AM33XX_GPMC_A5_RMII2_TXD0(PIN_OUTPUT | SLEWCTRL_FAST)
++			AM33XX_GPMC_A10_RMII2_RXD1(PIN_INPUT)
++			AM33XX_GPMC_A11_RMII2_RXD0(PIN_INPUT)
++			AM33XX_MII1_COL_RMII2_REFCLK(PIN_INPUT)
++			AM33XX_GPMC_CSN3_RMII2_CRS_DV(PIN_INPUT)
++		>;
++	};
++
++	rmii1_pins: pinmux_rmii1_pins {
++		pinctrl-single,pins = <
++			/* RMII1 could used on Marvell based devices only; default off*/
++			AM33XX_RMII1_REF_CLK_GPIO0_29(PIN_INPUT)
++			AM33XX_MII1_TX_EN_GPIO3_3(PIN_INPUT)
++			AM33XX_MII1_TXD0_GPIO0_28(PIN_INPUT)
++			AM33XX_MII1_TXD1_GPIO0_21(PIN_INPUT)
++			AM33XX_MII1_RXD0_GPIO2_21(PIN_INPUT)
++			AM33XX_MII1_RXD1_GPIO2_20(PIN_INPUT)
++			AM33XX_MII1_CRS_GPIO3_1(PIN_INPUT)
++		>;
++	};
++
++	rmii1_sleep_pins: pinmux_rmii1_sleep_pins {
++		pinctrl-single,pins = <
++			/* RMII1 could used on Marvell based devices only; default off*/
++			AM33XX_RMII1_REF_CLK_GPIO0_29(PIN_INPUT)
++			AM33XX_MII1_TX_EN_GPIO3_3(PIN_INPUT)
++			AM33XX_MII1_TXD0_GPIO0_28(PIN_INPUT)
++			AM33XX_MII1_TXD1_GPIO0_21(PIN_INPUT)
++			AM33XX_MII1_RXD0_GPIO2_21(PIN_INPUT)
++			AM33XX_MII1_RXD1_GPIO2_20(PIN_INPUT)
++			AM33XX_MII1_CRS_GPIO3_1(PIN_INPUT)
++		>;
++	};
++
++	kbus_pins: pinmux_kbus_pins {
++		pinctrl-single,pins = <
++			AM33XX_GPMC_A6_GPIO1_22(PIN_INPUT_PULLUP)
++			AM33XX_GPMC_A7_GPIO1_23(PIN_INPUT_PULLUP)
++			AM33XX_XDMA_EVENT_INTR1_GPIO0_20(PIN_INPUT_PULLUP)
++			AM33XX_EMU0_GPIO3_7(PIN_OUTPUT_PULLUP | SLEWCTRL_SLOW)
++			AM33XX_GPMC_A8_GPIO1_24(PIN_INPUT_PULLUP)
++		>;
++	};
++
++	gpio0_pins: pinmux_gpio0_pins {
++		pinctrl-single,pins = <
++			AM33XX_XDMA_EVENT_INTR0_GPIO0_19(PIN_OUTPUT_PULLUP | SLEWCTRL_SLOW)
++		>;
++	};
++
++	gpio1_pins: pinmux_gpio1_pins {
++		pinctrl-single,pins = <
++			AM33XX_GPMC_A1_GPIO1_17(PIN_INPUT_PULLUP)
++			AM33XX_GPMC_A2_GPIO1_18(PIN_OUTPUT_PULLUP | SLEWCTRL_SLOW)
++		>;
++	};
++};
++
++&watchdog {
++	pinctrl-names = "default";
++	pinctrl-0 = <&watchdog_pins>;
++
++	en-gpios = <&io_expander_70 0 GPIO_ACTIVE_LOW>;
++	gpios = <&gpio3 8 GPIO_ACTIVE_LOW>;
++};
++
++&gpmc {
++	pinctrl-names = "default";
++	pinctrl-0 = <&gpmc_data_pins>, <&gpmc_addr_pins>, <&gpmc_ctrl_pins>;
++
++	num-cs = <7>;	/* only two devices */
++	num-waitpins = <3>;
++	ranges = <
++		4 0 0x01000000 0x01000000	/* CS4: NVRAM, 16M */
++		0 0 0x04000000 0x01000000	/* CS0: NETX/DPC31, 16M */
++	>;
++
++	nvram: nor@4,0 { /* NVRAM Device 128k */
++		reg = <4 0 0x01000000>;
++		bank-width = <2>; /* 1: 8bit, 2: 16bit */
++		gpmc,sync-clk-ps = <0>;
++		gpmc,cs-on-ns = <0>;
++		gpmc,cs-rd-off-ns = <50>;
++		gpmc,cs-wr-off-ns = <30>;
++		gpmc,adv-on-ns = <0>;
++		gpmc,adv-rd-off-ns = <0>;
++		gpmc,adv-wr-off-ns = <0>;
++		gpmc,oe-on-ns = <0>;
++		gpmc,oe-off-ns = <50>;
++		gpmc,we-on-ns = <0>;
++		gpmc,we-off-ns = <30>;
++		gpmc,rd-cycle-ns = <50>;
++		gpmc,wr-cycle-ns = <30>;
++		gpmc,access-ns = <40>;
++		gpmc,wr-access-ns = <10>;
++		gpmc,wr-data-mux-bus-ns = <0>;
++		gpmc,cycle2cycle-delay-ns = <10>;
++		gpmc,cycle2cycle-samecsen;
++		gpmc,cycle2cycle-diffcsen;
++
++		#address-cells = <1>;
++		#size-cells = <1>;
++	};
++};
++
++&uart5 { /* KBUS Firmware download */
++	pinctrl-names = "default";
++	pinctrl-0 = <&uart5_pins>;
++};
++
++&kbus0 { /* KBUS on cs0 */
++	pinctrl-names = "default";
++	pinctrl-0 = <&kbus_pins>;
++
++	/*
++	 * announce used tty-device in /sys/class/wago/system.
++	 * is needed to link this device to /dev/ttyKbus
++	 */
++	kbus,tty-device = "ttyO5"; /* corresponds to &uart5*/
++
++	/* some should be active low, keep all to high for compatibility reasons */
++	kbus,nrst-gpio   = <&io_expander_70 3 GPIO_ACTIVE_LOW>;
++	kbus,nsync-gpio  = <&gpio1 22 GPIO_ACTIVE_HIGH>;
++	kbus,cmdsel-gpio = <&gpio3 7 GPIO_ACTIVE_HIGH>;
++	kbus,nirq-gpio   = <&gpio1 23 GPIO_ACTIVE_HIGH>;
++	kbus,nerr-gpio   = <&gpio1 24 GPIO_ACTIVE_HIGH>;
++	kbus,nrdy-gpio   = <&gpio0 20 GPIO_ACTIVE_HIGH>;
++};
++
++&i2c0 {
++	clock-frequency = <100000>;
++
++	io_expander_70: pca9554@70 { /* IO Port Expander only outputs*/
++		compatible = "nxp,pca9554";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		#gpio-cells = <2>;
++		gpio-controller;
++		reg = <0x70>;
++	};
++};
++
++&lb60_10 {
++	label = "u7-red";
++};
++
++&lb60_11 {
++	label = "u7-green";
++};
++
++&rtc_i2c {
++	trim-data = <0 1 31>;
++};
++
++&tps {
++	interrupt-parent = <&gpio3>;
++	interrupts = <20 IRQ_TYPE_LEVEL_LOW>;
++};
++
++&mac_sw {
++	pinctrl-names = "default", "sleep";
++	pinctrl-0 = <
++		&rmii2_pins
++		&rmii1_pins
++	>;
++	pinctrl-1 = <
++		&rmii2_sleep_pins
++		&rmii1_sleep_pins
++	>;
++	mac_control = <0x18021>; /* force 100MBit full-duplex */
++	active_slave = <1>;
++};
++
++&mmc1 {
++	pinctrl-names = "default";
++	pinctrl-0 = <
++		&mmc1_pins
++		&sdcard_cd_pins
++		&sdcard_wp_pins
++	>;
++
++	cd-debounce-delay-ms = <7>;
++	cd-gpios = <&gpio1 19 GPIO_ACTIVE_LOW>;
++	wp-gpios = <&gpio2 2 GPIO_ACTIVE_HIGH>;
++};
++
++&mmc2 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&emmc_pins>;
++	vmmc-supply = <&dcdc4_reg>;
++	bus-width = <4>;
++	ti,non-removable;
++};
++
++&gpio1 {
++	boot_select {
++		gpio-hog;
++		gpios = <18 GPIO_ACTIVE_LOW>;
++		output-high;
++		line-name = "boot_select";
++	};
++};
++
++&io_expander_70 {
++	gpio-line-names =
++		"", /* 0 */
++		"",
++		"",
++		"kbus,nrst",
++		"ksz,reset",
++		"",
++		"ec25_modem",
++		"mv88e6xxx_eeprom";
++	};
+diff --git a/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-kbus.dtsi b/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-kbus.dtsi
+new file mode 100644
+index 0000000..44529c8
+--- /dev/null
++++ b/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-kbus.dtsi
+@@ -0,0 +1,26 @@
++/*
++ * Copyright (C) 2019 WAGO Kontakttechnik GmbH & Co. KG - https://www.wago.com/
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 as
++ * published by the Free Software Foundation.
++ */
++
++&spi0 {
++	spi-rt;
++	spi-rt-prio = <81>;
++
++	kbus0: kbus@0 {
++		compatible = "wago,spi-kbus";
++		reg = <0>;
++		spi-max-frequency = <10000000>;
++		kbus,dma-boost;
++		kbus,dma-boost-prio = <85>;
++		kbus,dma-boost-irq-thread = "49000000";
++		kbus,dma-default-prio = <50>;
++
++		kbus,reset-on-boot;
++
++		status = "disabled";
++	};
++};
+diff --git a/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-ksz8863.dtsi b/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-ksz8863.dtsi
+new file mode 100644
+index 0000000..5fd5225
+--- /dev/null
++++ b/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-ksz8863.dtsi
+@@ -0,0 +1,54 @@
++/*
++ * Copyright (C) 2019 WAGO Kontakttechnik GmbH & Co. KG - https://www.wago.com/
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 as
++ * published by the Free Software Foundation.
++ */
++
++&bitbang_mdio0_sw {
++	compatible = "microchip,mdio-smi0";
++	ksz8863_switch: switch@0 {
++		compatible = "microchip,ksz8863";
++
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		reset-gpios = <&io_expander_70 4 GPIO_ACTIVE_LOW>;
++
++		reg = <0>;
++		dsa,member = <0 0>;
++
++		microchip,disable-internal-ldo;
++		microchip,led-mode = [01];
++		status = "disabled";
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@0 {
++				reg = <1>;
++				label = "ethX1";
++				phy-mode = "internal";
++			};
++
++			port@1 {
++				reg = <0>;
++				label = "ethX2";
++				phy-mode = "internal";
++			};
++
++			port@2 {
++				reg = <2>;
++				label = "cpu";
++				ethernet = <&mac_sw>;
++				phy-mode = "mii";
++				fixed-link {
++					speed = <100>;
++					full-duplex;
++				};
++			};
++		};
++	};
++};
+diff --git a/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-leds.dtsi b/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-leds.dtsi
+new file mode 100644
+index 0000000..9a56b7a
+--- /dev/null
++++ b/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-leds.dtsi
+@@ -0,0 +1,229 @@
++/*
++ * Copyright (C) 2019 WAGO Kontakttechnik GmbH & Co. KG - https://www.wago.com/
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 as
++ * published by the Free Software Foundation.
++ */
++
++&i2c0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&i2c0_pins>;
++
++	clock-frequency = <400000>;
++
++	led_bar60: pca9552@60 {
++		compatible = "nxp,pca9552";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		reg = <0x60>;
++
++		lb60_0: sys-red@0 {
++			label = "sys-red";
++			reg = <0>;
++			linux,default-trigger = "timer";
++		};
++
++		lb60_1: sys-green@1 {
++			label = "sys-green";
++			reg = <1>;
++			linux,default-trigger = "timer";
++		};
++
++		lb60_2: run-red@2 {
++			label = "run-red";
++			reg = <2>;
++		};
++
++		lb60_3: run-green@3 {
++			label = "run-green";
++			reg = <3>;
++		};
++
++		lb60_4: io-red@4 {
++			label = "io-red";
++			reg = <4>;
++		};
++
++		lb60_5: io-green@5 {
++			label = "io-green";
++			reg = <5>;
++		};
++
++		lb60_6: ms-red@6 {
++			label = "ms-red";
++			reg = <6>;
++		};
++
++		lb60_7: ms-green@7 {
++			label = "ms-green";
++			reg = <7>;
++		};
++
++		lb60_8: ns-red@8 {
++			label = "ns-red";
++			reg = <8>;
++		};
++
++		lb60_9: ns-green@9 {
++			label = "ns-green";
++			reg = <9>;
++		};
++
++		lb60_10: usr_r@10 {
++			label = "usr-red";
++			reg = <10>;
++		};
++
++		lb60_11: usr_g@11 {
++			label = "usr-green";
++			reg = <11>;
++		};
++
++		lb60_15: sys-over-red@15 {
++			label = "sys-over-red";
++			reg = <15>;
++			linux,default-trigger = "default-on";
++		};
++	};
++
++	led_bar61: pca9552@61 {
++		compatible = "nxp,pca9552";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		reg = <0x61>;
++
++		lb61_0: u6-red@0 {
++			label = "u6-red";
++			reg = <0>;
++		};
++
++		lb61_1: u6-green@1 {
++			label = "u6-green";
++			reg = <1>;
++		};
++
++		lb61_2: u5-red@2 {
++			label = "u5-red";
++			reg = <2>;
++		};
++
++		lb61_3: u5-green@3 {
++			label = "u5-green";
++			reg = <3>;
++		};
++
++		lb61_4: u4-red@4 {
++			label = "u4-red";
++			reg = <4>;
++		};
++
++		lb61_5: u4-green@5 {
++			label = "u4-green";
++			reg = <5>;
++		};
++
++		lb61_6: u3-red@6 {
++			label = "u3-red";
++			reg = <6>;
++		};
++
++		lb61_7: u3-green@7 {
++			label = "u3-green";
++			reg = <7>;
++		};
++
++		lb61_8: u2-red@8 {
++			label = "u2-red";
++			reg = <8>;
++		};
++
++		lb61_9: u2-green@9 {
++			label = "u2-green";
++			reg = <9>;
++		};
++
++		lb61_10: u1-red@10 {
++			label = "u1-red";
++			reg = <10>;
++		};
++
++		lb61_11: u1-green@11 {
++			label = "u1-green";
++			reg = <11>;
++		};
++	};
++};
++
++/ {
++		multi_color_sys: mc_sys@60 {
++			compatible = "multi_led";
++			label = "sys";
++			leds = <&lb60_0 &lb60_1>;
++		};
++		multi_color_run: mc_run@60 {
++			compatible = "multi_led";
++			label = "run";
++			leds = <&lb60_2 &lb60_3>;
++		};
++		multi_color_io: mc_io@60 {
++			compatible = "multi_led";
++			label = "io";
++			leds = <&lb60_4 &lb60_5>;
++		};
++		multi_color_ms: mc_ms@60 {
++			compatible = "multi_led";
++			label = "ms";
++			leds = <&lb60_6 &lb60_7>;
++		};
++		multi_color_ns: mc_ns@60 {
++			compatible = "multi_led";
++			label = "ns";
++			leds = <&lb60_8 &lb60_9>;
++		};
++		multi_color_usr: mc_usr@60 {
++			compatible = "multi_led";
++			label = "usr";
++			leds = <&lb60_10 &lb60_11>;
++		};
++		multi_color_u1: mc_u1@61 {
++			compatible = "multi_led";
++			label = "u1";
++			leds = <&lb61_10 &lb61_11>;
++		};
++		multi_color_u2: mc_u2@61 {
++			compatible = "multi_led";
++			label = "u2";
++			leds = <&lb61_8 &lb61_9>;
++		};
++		multi_color_u3: mc_u3@61 {
++			compatible = "multi_led";
++			label = "u3";
++			leds = <&lb61_6 &lb61_7>;
++		};
++		multi_color_u4: mc_u4@61 {
++			compatible = "multi_led";
++			label = "u4";
++			leds = <&lb61_4 &lb61_5>;
++		};
++		multi_color_u5: mc_u5@61 {
++			compatible = "multi_led";
++			label = "u5";
++			leds = <&lb61_2 &lb61_3>;
++		};
++		multi_color_u6: mc_u6@61 {
++			compatible = "multi_led";
++			label = "u6";
++			leds = <&lb61_0 &lb61_1>;
++		};
++		runlight_red_u1u6: mc_runredu1u6@61 {
++			compatible = "multi_led";
++			label = "runlight-red";
++			leds = <&lb61_0 &lb61_2 &lb61_4 &lb61_6 &lb61_8 &lb61_10>;
++		};
++		runlight_green_u1u6: mc_rungreenu1u6@61 {
++			compatible = "multi_led";
++			label = "runlight-green";
++			leds = <&lb61_1 &lb61_3 &lb61_5 &lb61_7 &lb61_9 &lb61_11>;
++		};
++};
+diff --git a/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-nvram.dtsi b/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-nvram.dtsi
+new file mode 100644
+index 0000000..c89ef6d
+--- /dev/null
++++ b/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-nvram.dtsi
+@@ -0,0 +1,14 @@
++/*
++ * Copyright (C) 2019 WAGO Kontakttechnik GmbH & Co. KG - https://www.wago.com/
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 as
++ * published by the Free Software Foundation.
++ */
++
++/ {
++	uio_nvram: UIO_NVRAM@1000000 {
++		compatible = "uio_pdrv_genirq";
++		reg = <0x01000000 0x00020000>; /* 128k 16bit NVRAM */
++	};
++};
+diff --git a/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-uart1.dtsi b/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-uart1.dtsi
+new file mode 100644
+index 0000000..7c38453
+--- /dev/null
++++ b/arch/arm/boot/dts/ti/omap/am335x-pfc-750_8xxx-uart1.dtsi
+@@ -0,0 +1,33 @@
++/*
++ * Copyright (C) 2019 WAGO Kontakttechnik GmbH & Co. KG - https://www.wago.com/
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 as
++ * published by the Free Software Foundation.
++ */
++
++#include "am33xx-pinfunc.h"
++
++&am33xx_pinmux {
++	uart1_pins: pinmux_uart1_pins {
++		pinctrl-single,pins = <
++			AM33XX_UART1_TXD(PIN_OUTPUT | SLEWCTRL_SLOW)
++			AM33XX_UART1_RXD(PIN_INPUT)
++			AM33XX_UART1_CTSN(PIN_INPUT)
++			AM33XX_UART1_RTSN(PIN_OUTPUT | SLEWCTRL_SLOW)
++			AM33XX_MCASP0_FSR_GPIO3_19(PIN_OUTPUT_PULLDOWN | SLEWCTRL_SLOW)
++		>;
++	};
++};
++
++&uart1 {
++	/* mainline 8250_omap instead of the WAGO omap-serial-rtu driver */
++	pinctrl-names = "default";
++	pinctrl-0 = <&uart1_pins>;
++
++	rs485en-gpios = <&gpio3 19 GPIO_ACTIVE_LOW>;
++	/* RTS pin high = transmit. 8250 calls that "active low" (MCR semantics) */
++	rs485-rts-active-low;
++
++	rs485-rts-delay = <1 1>;
++};
+diff --git a/arch/arm/boot/dts/ti/omap/am335x-pfc.dtsi b/arch/arm/boot/dts/ti/omap/am335x-pfc.dtsi
+new file mode 100644
+index 0000000..ce8e1d3
+--- /dev/null
++++ b/arch/arm/boot/dts/ti/omap/am335x-pfc.dtsi
+@@ -0,0 +1,335 @@
++/*
++ * Copyright (C) 2019 WAGO Kontakttechnik GmbH & Co. KG - https://www.wago.com/
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 as
++ * published by the Free Software Foundation.
++ */
++
++#include <dt-bindings/interrupt-controller/irq.h>
++#include "am33xx.dtsi"
++#include "am33xx-pinfunc.h"
++
++/ {
++	compatible = "wago,am335x-pfc", "ti,am33xx";
++
++	cpus {
++		cpu_0: cpu@0 {
++			cpu0-supply = <&dcdc2_reg>;
++		};
++	};
++
++	/* XE164 +3V3  System voltage */
++	vxe164_reg: fixedregulator@0 {
++		compatible = "regulator-fixed";
++		regulator-name = "vxe164";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		vin-supply = <&dcdc4_reg>;
++	};
++
++	/* SD Card +3V3 Systemvoltage over power switch */
++	vsd_reg: fixedregulator@1 {
++		compatible = "regulator-fixed";
++		regulator-name = "v_sd";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		vin-supply = <&dcdc4_reg>;
++	};
++
++	/* this name of the gpio-keys device is a
++	 * historical heritage from 3.6.11 kernel.
++	 * the device-name is checked in omsd. So we
++	 * need to adapt this configuration
++	 */
++	oms: PAC-Operating-Mode-Switch {
++		compatible = "gpio-keys";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		autorepeat;
++		status = "disabled";
++
++		oms_run: run {
++			label = "RUN";
++			gpios = <&gpio3 18 GPIO_ACTIVE_LOW>;
++			linux,code = <1>;
++			linux,input-type = <5>;
++			debounce-interval = <1>;
++		};
++
++		oms_stop: stop {
++			label = "STOP";
++			gpios = <&gpio3 17 GPIO_ACTIVE_LOW>;
++			linux,code = <2>;
++			linux,input-type = <5>;
++			debounce-interval = <1>;
++		};
++
++		oms_reset: reset {
++			label = "RESET";
++			gpios = <&gpio3 16 GPIO_ACTIVE_LOW>;
++			linux,code = <3>;
++			linux,input-type = <1>;
++			debounce-interval = <1>;
++		};
++
++		oms_reset_all: reset_all {
++			label = "RESET_ALL";
++			gpios = <&gpio3 15 GPIO_ACTIVE_HIGH>;
++			linux,code = <4>;
++			linux,input-type = <1>;
++			debounce-interval = <1>;
++		};
++	};
++
++	watchdog: watchdog {
++		/* XC6124 */
++		compatible = "linux,wdt-gpio";
++
++		hw_algo = "toggle";
++		hw_margin_ms = <1600>;
++		rt-prio = <91>;
++
++		status = "disabled";
++	};
++};
++
++&am33xx_pinmux {
++	uart0_pins: pinmux_uart0_pins {
++		pinctrl-single,pins = <
++			AM33XX_UART0_RXD(PIN_INPUT_PULLUP)
++			AM33XX_UART0_TXD(PIN_OUTPUT_PULLUP | SLEWCTRL_SLOW)
++		>;
++	};
++
++	spi0_pins: pinmux_spi0_pins {
++		pinctrl-single,pins = <
++			AM33XX_SPI0_SCLK(PIN_INPUT_PULLUP | SLEWCTRL_SLOW)
++			AM33XX_SPI0_D0(PIN_INPUT_PULLUP)
++			AM33XX_SPI0_D1(PIN_OUTPUT_PULLUP | SLEWCTRL_SLOW)
++			AM33XX_SPI0_CS0(PIN_OUTPUT_PULLUP | SLEWCTRL_SLOW)
++		>;
++	};
++
++	i2c0_pins: pinmux_i2c0_pins {
++		pinctrl-single,pins = <
++			AM33XX_I2C0_SDA(PIN_INPUT_PULLUP | SLEWCTRL_SLOW)
++			AM33XX_I2C0_SCL(PIN_INPUT_PULLUP | SLEWCTRL_SLOW)
++		>;
++	};
++
++	gpio_bitbang_mdio_pins: pinmux_gpio_bitbang_mdio_pins {
++		pinctrl-single,pins = <
++			AM33XX_MDIO_GPIO0_0(PIN_INPUT_PULLUP | SLEWCTRL_FAST)
++			AM33XX_MDC_GPIO0_1(PIN_OUTPUT_PULLUP)
++		>;
++	};
++
++	gpio_bitbang_mdio_sleep_pins: pinmux_gpio_bitbang_mdio_sleep_pins {
++		pinctrl-single,pins = <
++			AM33XX_MDIO_GPIO0_0(PIN_INPUT_PULLUP)
++			AM33XX_MDC_GPIO0_1(PIN_INPUT_PULLDOWN)
++		>;
++	};
++
++	gpio3_pins: pinmux_gpio3_pins {
++		pinctrl-single,pins = <
++			AM33XX_MCASP0_FSX_GPIO3_15(PIN_INPUT)
++			AM33XX_MCASP0_AXR0_GPIO3_16(PIN_INPUT)
++			AM33XX_MCASP0_AHCLKR_GPIO3_17(PIN_INPUT)
++			AM33XX_MCASP0_ACLKR_GPIO3_18(PIN_INPUT)
++			AM33XX_MCASP0_AXR1_GPIO3_20(PIN_INPUT_PULLUP)
++			AM33XX_MCASP0_AHCLKX_GPIO3_21(PIN_INPUT_PULLUP)
++		>;
++	};
++
++	mmc1_pins: pinmux_mmc1_pins {
++		pinctrl-single,pins = <
++			AM33XX_MMC0_CLK(PIN_INPUT_PULLUP | SLEWCTRL_FAST)
++			AM33XX_MMC0_CMD(PIN_INPUT_PULLUP | SLEWCTRL_FAST)
++			AM33XX_MMC0_DAT0(PIN_INPUT_PULLUP | SLEWCTRL_FAST)
++			AM33XX_MMC0_DAT1(PIN_INPUT_PULLUP | SLEWCTRL_FAST)
++			AM33XX_MMC0_DAT2(PIN_INPUT_PULLUP | SLEWCTRL_FAST)
++			AM33XX_MMC0_DAT3(PIN_INPUT_PULLUP | SLEWCTRL_FAST)
++		>;
++	};
++
++
++};
++
++&uart0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&uart0_pins>;
++	status = "okay";
++};
++
++&spi0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&spi0_pins>;
++};
++
++&i2c0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&i2c0_pins>;
++
++	clock-frequency = <400000>;
++
++	eeprom: at24cs128n@54 {
++		compatible = "atmel,24c512";
++		reg = <0x54>;
++
++		pagesize = <128>;
++	};
++
++	rtc_i2c: rtc_r2221t@32 {
++		compatible = "ricoh,r2221tl";
++		reg = <0x32>;
++
++		interrupt-parent = <&gpio3>;
++		interrupts = <21 IRQ_TYPE_LEVEL_LOW>;
++		trim-data = <0 0 13>;
++	};
++
++	tps: tps65218@24 {
++		compatible = "ti,tps65218";
++		reg = <0x24>;
++		interrupt-controller;
++		ti,strict-supply-voltage-supervision = <1>;
++		ti,under-voltage-hyst-microvolt = <400000>;
++		ti,under-voltage-limit-microvolt = <3350000>;
++		#interrupt-cells = <2>;
++
++		dcdc1_reg: regulator-dcdc1 {
++			regulator-name = "vdd_core";
++			regulator-min-microvolt = <1100000>;
++			regulator-max-microvolt = <1100000>;
++			regulator-boot-on;
++			regulator-always-on;
++		};
++
++		dcdc2_reg: regulator-dcdc2 {
++			regulator-name = "vdd_mpu";
++			regulator-min-microvolt = <912000>;
++			regulator-max-microvolt = <1378000>;
++			regulator-boot-on;
++			regulator-always-on;
++		};
++
++		dcdc3_reg: regulator-dcdc3 {
++			regulator-name = "vdcdc3";
++			regulator-min-microvolt = <1500000>;
++			regulator-max-microvolt = <1500000>;
++			regulator-boot-on;
++			regulator-always-on;
++		};
++
++		dcdc4_reg: regulator-dcdc4 {
++			regulator-name = "vdd_logic";
++			regulator-min-microvolt = <3300000>;
++			regulator-max-microvolt = <3300000>;
++			regulator-boot-on;
++			regulator-always-on;
++		};
++
++		loadswitch2:  regulator-ls2 {
++			/* Should be set to 100 mA according to SLP00000843.002
++			 * but 4G Modem is not being enumerated correctly,
++			 * so we increase it.
++			 */
++			regulator-min-microamp = <200000>;
++			regulator-max-microamp = <200000>;
++			regulator-boot-on;
++			regulator-always-on;
++		};
++
++		loadswitch3: regulator-ls3 {
++			regulator-min-microamp = <1000000>;
++			regulator-max-microamp = <1000000>;
++			regulator-boot-on;
++			regulator-always-on;
++		};
++
++		ldo1: regulator-ldo1 {
++			regulator-always-on;
++		};
++
++		regulator-pwrbutton {
++			// dummy entry to suppres warning on boot
++			compatible = "ti,tps65218-pwrbutton";
++			status = "disabled";
++		};
++
++		regulator-gpio {
++			// dummy entry to suppres warning on boot
++			compatible = "ti,tps65218-gpio";
++			status = "disabled";
++		};
++	};
++};
++
++&bitbang_mdio0_sw {
++	pinctrl-names = "default", "sleep";
++	pinctrl-0 = <&gpio_bitbang_mdio_pins>;
++	pinctrl-1 = <&gpio_bitbang_mdio_sleep_pins>;
++	gpios = <&gpio0 1 0   /* 0: mdc  */
++		 &gpio0 0 0>; /* 1: mdio */
++};
++
++&cpsw_port1 {
++	status = "disabled";
++};
++
++/*
++ * Use a fixed phy for emac2.
++ * that's rgmii2
++ */
++&cpsw_port2 {
++	phy-mode = "rmii";
++	ti,dual-emac-pvid = <2>;
++	fixed-link {
++		speed = <100>;
++		full-duplex;
++	};
++};
++
++&mmc1 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&mmc1_pins>;
++
++	vmmc-supply = <&dcdc4_reg>;
++	bus-width = <4>;
++};
++
++&gpio3 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&gpio3_pins>;
++};
++
++&wdt2_module {
++	ti,no-reset-on-init;
++	ti,no-idle;
++};
++
++&usb {
++	status = "disabled";
++};
++
++&usb_ctrl_mod {
++	status = "disabled";
++};
++
++&usb0_phy {
++	status = "disabled";
++};
++
++&usb1_phy {
++	status = "disabled";
++};
++
++&usb0 {
++	status = "disabled";
++};
++
++&usb1 {
++	status = "disabled";
++};
+diff --git a/arch/arm/boot/dts/ti/omap/am33xx-l4.dtsi b/arch/arm/boot/dts/ti/omap/am33xx-l4.dtsi
+index d6a143a..8f4009d 100644
+--- a/arch/arm/boot/dts/ti/omap/am33xx-l4.dtsi
++++ b/arch/arm/boot/dts/ti/omap/am33xx-l4.dtsi
+@@ -392,7 +392,7 @@ target-module@33000 {			/* 0x44e33000, ap 27 18.0 */
+ 			ranges = <0x0 0x33000 0x1000>;
+ 		};
+ 
+-		target-module@35000 {			/* 0x44e35000, ap 29 50.0 */
++		wdt2_module: target-module@35000 {	/* 0x44e35000, ap 29 50.0 */
+ 			compatible = "ti,sysc-omap2", "ti,sysc";
+ 			reg = <0x35000 0x4>,
+ 			      <0x35010 0x4>,
+@@ -755,6 +755,13 @@ davinci_mdio: mdio@1000 {
+ 					status = "disabled";
+ 				};
+ 
++				bitbang_mdio0: gpio_mdio {
++					compatible = "virtual,mdio-gpio";
++					#address-cells = <1>;
++					#size-cells = <0>;
++					status = "disabled";
++				};
++
+ 				cpsw_emac0: slave@200 {
+ 					/* Filled in by U-Boot */
+ 					mac-address = [ 00 00 00 00 00 00 ];
+@@ -801,6 +808,13 @@ cpsw_port2: port@2 {
+ 					};
+ 				};
+ 
++				bitbang_mdio0_sw: gpio_mdio {
++					compatible = "virtual,mdio-gpio";
++					#address-cells = <1>;
++					#size-cells = <0>;
++					status = "disabled";
++				};
++
+ 				davinci_mdio_sw: mdio@1000 {
+ 					compatible = "ti,cpsw-mdio","ti,davinci_mdio";
+ 					clocks = <&cpsw_125mhz_gclk>;
+diff --git a/arch/arm/boot/dts/ti/omap/am33xx-pinfunc.h b/arch/arm/boot/dts/ti/omap/am33xx-pinfunc.h
+new file mode 100644
+index 0000000..d254acd
+--- /dev/null
++++ b/arch/arm/boot/dts/ti/omap/am33xx-pinfunc.h
+@@ -0,0 +1,1064 @@
++/*
++ * Copyright (C) 2019 WAGO Kontakttechnik GmbH & Co. GK - https://www.wago.com/
++ *
++ * The code contained herein is licensed under the GNU General Public
++ * License. You may obtain a copy of the GNU General Public License
++ * Version 2 or later at the following locations:
++ *
++ * http://www.opensource.org/licenses/gpl-license.html
++ * http://www.gnu.org/copyleft/gpl.html
++ */
++
++#ifndef __DTS_AM33XX_PINFUNC_H
++#define __DTS_AM33XX_PINFUNC_H
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/pinctrl/am33xx.h>
++
++
++#define AM33XX_PIN_OFFSET				0x800
++#define AM33XX_PIN(offset, mode, flags) \
++	AM33XX_PADCONF(offset, flags, mode)
++
++#define AM33XX_PIN_GPMC_AD0(mode, flags)		AM33XX_PIN(0x800, mode, flags)
++#define AM33XX_PIN_GPMC_AD1(mode, flags)		AM33XX_PIN(0x804, mode, flags)
++#define AM33XX_PIN_GPMC_AD2(mode, flags)		AM33XX_PIN(0x808, mode, flags)
++#define AM33XX_PIN_GPMC_AD3(mode, flags)		AM33XX_PIN(0x80C, mode, flags)
++#define AM33XX_PIN_GPMC_AD4(mode, flags)		AM33XX_PIN(0x810, mode, flags)
++#define AM33XX_PIN_GPMC_AD5(mode, flags)		AM33XX_PIN(0x814, mode, flags)
++#define AM33XX_PIN_GPMC_AD6(mode, flags)		AM33XX_PIN(0x818, mode, flags)
++#define AM33XX_PIN_GPMC_AD7(mode, flags)		AM33XX_PIN(0x81C, mode, flags)
++#define AM33XX_PIN_GPMC_AD8(mode, flags)		AM33XX_PIN(0x820, mode, flags)
++#define AM33XX_PIN_GPMC_AD9(mode, flags)		AM33XX_PIN(0x824, mode, flags)
++#define AM33XX_PIN_GPMC_AD10(mode, flags)		AM33XX_PIN(0x828, mode, flags)
++#define AM33XX_PIN_GPMC_AD11(mode, flags)		AM33XX_PIN(0x82C, mode, flags)
++#define AM33XX_PIN_GPMC_AD12(mode, flags)		AM33XX_PIN(0x830, mode, flags)
++#define AM33XX_PIN_GPMC_AD13(mode, flags)		AM33XX_PIN(0x834, mode, flags)
++#define AM33XX_PIN_GPMC_AD14(mode, flags)		AM33XX_PIN(0x838, mode, flags)
++#define AM33XX_PIN_GPMC_AD15(mode, flags)		AM33XX_PIN(0x83C, mode, flags)
++#define AM33XX_PIN_GPMC_A0(mode, flags)			AM33XX_PIN(0x840, mode, flags)
++#define AM33XX_PIN_GPMC_A1(mode, flags)			AM33XX_PIN(0x844, mode, flags)
++#define AM33XX_PIN_GPMC_A2(mode, flags)			AM33XX_PIN(0x848, mode, flags)
++#define AM33XX_PIN_GPMC_A3(mode, flags)			AM33XX_PIN(0x84C, mode, flags)
++#define AM33XX_PIN_GPMC_A4(mode, flags)			AM33XX_PIN(0x850, mode, flags)
++#define AM33XX_PIN_GPMC_A5(mode, flags)			AM33XX_PIN(0x854, mode, flags)
++#define AM33XX_PIN_GPMC_A6(mode, flags)			AM33XX_PIN(0x858, mode, flags)
++#define AM33XX_PIN_GPMC_A7(mode, flags)			AM33XX_PIN(0x85C, mode, flags)
++#define AM33XX_PIN_GPMC_A8(mode, flags)			AM33XX_PIN(0x860, mode, flags)
++#define AM33XX_PIN_GPMC_A9(mode, flags)			AM33XX_PIN(0x864, mode, flags)
++#define AM33XX_PIN_GPMC_A10(mode, flags)		AM33XX_PIN(0x868, mode, flags)
++#define AM33XX_PIN_GPMC_A11(mode, flags)		AM33XX_PIN(0x86C, mode, flags)
++#define AM33XX_PIN_GPMC_WAIT0(mode, flags)		AM33XX_PIN(0x870, mode, flags)
++#define AM33XX_PIN_GPMC_WPN(mode, flags)		AM33XX_PIN(0x874, mode, flags)
++#define AM33XX_PIN_GPMC_BEN1(mode, flags)		AM33XX_PIN(0x878, mode, flags)
++#define AM33XX_PIN_GPMC_CSN0(mode, flags)		AM33XX_PIN(0x87C, mode, flags)
++#define AM33XX_PIN_GPMC_CSN1(mode, flags)		AM33XX_PIN(0x880, mode, flags)
++#define AM33XX_PIN_GPMC_CSN2(mode, flags)		AM33XX_PIN(0x884, mode, flags)
++#define AM33XX_PIN_GPMC_CSN3(mode, flags)		AM33XX_PIN(0x888, mode, flags)
++#define AM33XX_PIN_GPMC_CLK(mode, flags)		AM33XX_PIN(0x88C, mode, flags)
++#define AM33XX_PIN_GPMC_ADVN_ALE(mode, flags)		AM33XX_PIN(0x890, mode, flags)
++#define AM33XX_PIN_GPMC_OEN_REN(mode, flags)		AM33XX_PIN(0x894, mode, flags)
++#define AM33XX_PIN_GPMC_WEN(mode, flags)		AM33XX_PIN(0x898, mode, flags)
++#define AM33XX_PIN_GPMC_BEN0_CLE(mode, flags)		AM33XX_PIN(0x89C, mode, flags)
++#define AM33XX_PIN_LCD_DATA0(mode, flags)		AM33XX_PIN(0x8A0, mode, flags)
++#define AM33XX_PIN_LCD_DATA1(mode, flags)		AM33XX_PIN(0x8A4, mode, flags)
++#define AM33XX_PIN_LCD_DATA2(mode, flags)		AM33XX_PIN(0x8A8, mode, flags)
++#define AM33XX_PIN_LCD_DATA3(mode, flags)		AM33XX_PIN(0x8AC, mode, flags)
++#define AM33XX_PIN_LCD_DATA4(mode, flags)		AM33XX_PIN(0x8B0, mode, flags)
++#define AM33XX_PIN_LCD_DATA5(mode, flags)		AM33XX_PIN(0x8B4, mode, flags)
++#define AM33XX_PIN_LCD_DATA6(mode, flags)		AM33XX_PIN(0x8B8, mode, flags)
++#define AM33XX_PIN_LCD_DATA7(mode, flags)		AM33XX_PIN(0x8BC, mode, flags)
++#define AM33XX_PIN_LCD_DATA8(mode, flags)		AM33XX_PIN(0x8C0, mode, flags)
++#define AM33XX_PIN_LCD_DATA9(mode, flags)		AM33XX_PIN(0x8C4, mode, flags)
++#define AM33XX_PIN_LCD_DATA10(mode, flags)		AM33XX_PIN(0x8C8, mode, flags)
++#define AM33XX_PIN_LCD_DATA11(mode, flags)		AM33XX_PIN(0x8CC, mode, flags)
++#define AM33XX_PIN_LCD_DATA12(mode, flags)		AM33XX_PIN(0x8D0, mode, flags)
++#define AM33XX_PIN_LCD_DATA13(mode, flags)		AM33XX_PIN(0x8D4, mode, flags)
++#define AM33XX_PIN_LCD_DATA14(mode, flags)		AM33XX_PIN(0x8D8, mode, flags)
++#define AM33XX_PIN_LCD_DATA15(mode, flags)		AM33XX_PIN(0x8DC, mode, flags)
++#define AM33XX_PIN_LCD_VSYNC(mode, flags)		AM33XX_PIN(0x8E0, mode, flags)
++#define AM33XX_PIN_LCD_HSYNC(mode, flags)		AM33XX_PIN(0x8E4, mode, flags)
++#define AM33XX_PIN_LCD_PCLK(mode, flags)		AM33XX_PIN(0x8E8, mode, flags)
++#define AM33XX_PIN_LCD_AC_BIAS_EN(mode, flags)		AM33XX_PIN(0x8EC, mode, flags)
++#define AM33XX_PIN_MMC0_DAT3(mode, flags)		AM33XX_PIN(0x8F0, mode, flags)
++#define AM33XX_PIN_MMC0_DAT2(mode, flags)		AM33XX_PIN(0x8F4, mode, flags)
++#define AM33XX_PIN_MMC0_DAT1(mode, flags)		AM33XX_PIN(0x8F8, mode, flags)
++#define AM33XX_PIN_MMC0_DAT0(mode, flags)		AM33XX_PIN(0x8FC, mode, flags)
++#define AM33XX_PIN_MMC0_CLK(mode, flags)		AM33XX_PIN(0x900, mode, flags)
++#define AM33XX_PIN_MMC0_CMD(mode, flags)		AM33XX_PIN(0x904, mode, flags)
++#define AM33XX_PIN_MII1_COL(mode, flags)		AM33XX_PIN(0x908, mode, flags)
++#define AM33XX_PIN_MII1_CRS(mode, flags)		AM33XX_PIN(0x90C, mode, flags)
++#define AM33XX_PIN_MII1_RX_ER(mode, flags)		AM33XX_PIN(0x910, mode, flags)
++#define AM33XX_PIN_MII1_TX_EN(mode, flags)		AM33XX_PIN(0x914, mode, flags)
++#define AM33XX_PIN_MII1_RX_DV(mode, flags)		AM33XX_PIN(0x918, mode, flags)
++#define AM33XX_PIN_MII1_TXD3(mode, flags)		AM33XX_PIN(0x91C, mode, flags)
++#define AM33XX_PIN_MII1_TXD2(mode, flags)		AM33XX_PIN(0x920, mode, flags)
++#define AM33XX_PIN_MII1_TXD1(mode, flags)		AM33XX_PIN(0x924, mode, flags)
++#define AM33XX_PIN_MII1_TXD0(mode, flags)		AM33XX_PIN(0x928, mode, flags)
++#define AM33XX_PIN_MII1_TX_CLK(mode, flags)		AM33XX_PIN(0x92C, mode, flags)
++#define AM33XX_PIN_MII1_RX_CLK(mode, flags)		AM33XX_PIN(0x930, mode, flags)
++#define AM33XX_PIN_MII1_RXD3(mode, flags)		AM33XX_PIN(0x934, mode, flags)
++#define AM33XX_PIN_MII1_RXD2(mode, flags)		AM33XX_PIN(0x938, mode, flags)
++#define AM33XX_PIN_MII1_RXD1(mode, flags)		AM33XX_PIN(0x93C, mode, flags)
++#define AM33XX_PIN_MII1_RXD0(mode, flags)		AM33XX_PIN(0x940, mode, flags)
++#define AM33XX_PIN_RMII1_REF_CLK(mode, flags)		AM33XX_PIN(0x944, mode, flags)
++#define AM33XX_PIN_MDIO(mode, flags)			AM33XX_PIN(0x948, mode, flags)
++#define AM33XX_PIN_MDC(mode, flags)			AM33XX_PIN(0x94C, mode, flags)
++#define AM33XX_PIN_SPI0_SCLK(mode, flags)		AM33XX_PIN(0x950, mode, flags)
++#define AM33XX_PIN_SPI0_D0(mode, flags)			AM33XX_PIN(0x954, mode, flags)
++#define AM33XX_PIN_SPI0_D1(mode, flags)			AM33XX_PIN(0x958, mode, flags)
++#define AM33XX_PIN_SPI0_CS0(mode, flags)		AM33XX_PIN(0x95C, mode, flags)
++#define AM33XX_PIN_SPI0_CS1(mode, flags)		AM33XX_PIN(0x960, mode, flags)
++#define AM33XX_PIN_ECAP0_IN_PWM0_OUT(mode, flags)	AM33XX_PIN(0x964, mode, flags)
++#define AM33XX_PIN_UART0_CTSN(mode, flags)		AM33XX_PIN(0x968, mode, flags)
++#define AM33XX_PIN_UART0_RTSN(mode, flags)		AM33XX_PIN(0x96C, mode, flags)
++#define AM33XX_PIN_UART0_RXD(mode, flags)		AM33XX_PIN(0x970, mode, flags)
++#define AM33XX_PIN_UART0_TXD(mode, flags)		AM33XX_PIN(0x974, mode, flags)
++#define AM33XX_PIN_UART1_CTSN(mode, flags)		AM33XX_PIN(0x978, mode, flags)
++#define AM33XX_PIN_UART1_RTSN(mode, flags)		AM33XX_PIN(0x97C, mode, flags)
++#define AM33XX_PIN_UART1_RXD(mode, flags)		AM33XX_PIN(0x980, mode, flags)
++#define AM33XX_PIN_UART1_TXD(mode, flags)		AM33XX_PIN(0x984, mode, flags)
++#define AM33XX_PIN_I2C0_SDA(mode, flags)		AM33XX_PIN(0x988, mode, flags)
++#define AM33XX_PIN_I2C0_SCL(mode, flags)		AM33XX_PIN(0x98C, mode, flags)
++#define AM33XX_PIN_MCASP0_ACLKX(mode, flags)		AM33XX_PIN(0x990, mode, flags)
++#define AM33XX_PIN_MCASP0_FSX(mode, flags)		AM33XX_PIN(0x994, mode, flags)
++#define AM33XX_PIN_MCASP0_AXR0(mode, flags)		AM33XX_PIN(0x998, mode, flags)
++#define AM33XX_PIN_MCASP0_AHCLKR(mode, flags)		AM33XX_PIN(0x99C, mode, flags)
++#define AM33XX_PIN_MCASP0_ACLKR(mode, flags)		AM33XX_PIN(0x9A0, mode, flags)
++#define AM33XX_PIN_MCASP0_FSR(mode, flags)		AM33XX_PIN(0x9A4, mode, flags)
++#define AM33XX_PIN_MCASP0_AXR1(mode, flags)		AM33XX_PIN(0x9A8, mode, flags)
++#define AM33XX_PIN_MCASP0_AHCLKX(mode, flags)		AM33XX_PIN(0x9AC, mode, flags)
++#define AM33XX_PIN_XDMA_EVENT_INTR0(mode, flags)	AM33XX_PIN(0x9B0, mode, flags)
++#define AM33XX_PIN_XDMA_EVENT_INTR1(mode, flags)	AM33XX_PIN(0x9B4, mode, flags)
++#define AM33XX_PIN_NNMI(mode, flags)			AM33XX_PIN(0x9C0, mode, flags)
++#define AM33XX_PIN_TMS(mode, flags)			AM33XX_PIN(0x9D0, mode, flags)
++#define AM33XX_PIN_TDI(mode, flags)			AM33XX_PIN(0x9D0, mode, flags)
++#define AM33XX_PIN_TDO(mode, flags)			AM33XX_PIN(0x9D4, mode, flags)
++#define AM33XX_PIN_TCK(mode, flags)			AM33XX_PIN(0x9D8, mode, flags)
++#define AM33XX_PIN_TRSTN(mode, flags)			AM33XX_PIN(0x9DC, mode, flags)
++#define AM33XX_PIN_EMU0(mode, flags)			AM33XX_PIN(0x9E4, mode, flags)
++#define AM33XX_PIN_EMU1(mode, flags)			AM33XX_PIN(0x9E8, mode, flags)
++#define AM33XX_PIN_USB0_DRVVBUS(mode, flags)		AM33XX_PIN(0xA1C, mode, flags)
++#define AM33XX_PIN_USB1_DRVVBUS(mode, flags)		AM33XX_PIN(0xA34, mode, flags)
++
++#define AM33XX_ECAP0_IN_PWM0_OUT(flags)					AM33XX_PIN_ECAP0_IN_PWM0_OUT(MUX_MODE0, flags)
++#define AM33XX_ECAP0_IN_PWM0_OUT_UART3_TXD(flags)			AM33XX_PIN_ECAP0_IN_PWM0_OUT(MUX_MODE1, flags)
++#define AM33XX_ECAP0_IN_PWM0_OUT_SPI1_CS1(flags)			AM33XX_PIN_ECAP0_IN_PWM0_OUT(MUX_MODE2, flags)
++#define AM33XX_ECAP0_IN_PWM0_OUT_PR1_ECAP0_ECAP_CAPIN_APWM_O(flags)	AM33XX_PIN_ECAP0_IN_PWM0_OUT(MUX_MODE3, flags)
++#define AM33XX_ECAP0_IN_PWM0_OUT_SPI1_SCLK(flags)			AM33XX_PIN_ECAP0_IN_PWM0_OUT(MUX_MODE4, flags)
++#define AM33XX_ECAP0_IN_PWM0_OUT_MMC0_SDWP(flags)			AM33XX_PIN_ECAP0_IN_PWM0_OUT(MUX_MODE5, flags)
++#define AM33XX_ECAP0_IN_PWM0_OUT_XDMA_EVENT_INTR2(flags)		AM33XX_PIN_ECAP0_IN_PWM0_OUT(MUX_MODE6, flags)
++#define AM33XX_ECAP0_IN_PWM0_OUT_GPIO0_7(flags)				AM33XX_PIN_ECAP0_IN_PWM0_OUT(MUX_MODE7, flags)
++
++#define AM33XX_EMU0(flags)						AM33XX_PIN_EMU0(MUX_MODE0, flags)
++#define AM33XX_EMU0_GPIO3_7(flags)					AM33XX_PIN_EMU0(MUX_MODE7, flags)
++
++#define AM33XX_EMU1(flags)						AM33XX_PIN_EMU1(MUX_MODE0, flags)
++#define AM33XX_EMU1_GPIO3_8(flags)					AM33XX_PIN_EMU1(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_A0(flags)						AM33XX_PIN_GPMC_A0(MUX_MODE0, flags)
++#define AM33XX_GPMC_A0_GMII2_TXEN(flags)				AM33XX_PIN_GPMC_A0(MUX_MODE1, flags)
++#define AM33XX_GPMC_A0_RGMII2_TCTL(flags)				AM33XX_PIN_GPMC_A0(MUX_MODE2, flags)
++#define AM33XX_GPMC_A0_RMII2_TXEN(flags)				AM33XX_PIN_GPMC_A0(MUX_MODE3, flags)
++#define AM33XX_GPMC_A0_GPMC_A16(flags)					AM33XX_PIN_GPMC_A0(MUX_MODE4, flags)
++#define AM33XX_GPMC_A0_PR1_MII_MT1_CLK(flags)				AM33XX_PIN_GPMC_A0(MUX_MODE5, flags)
++#define AM33XX_GPMC_A0_EHRPWM1_TRIPZONE_INPUT(flags)			AM33XX_PIN_GPMC_A0(MUX_MODE6, flags)
++#define AM33XX_GPMC_A0_GPIO1_16(flags)					AM33XX_PIN_GPMC_A0(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_A1(flags)						AM33XX_PIN_GPMC_A1(MUX_MODE0, flags)
++#define AM33XX_GPMC_A1_GMII2_RXDV(flags)				AM33XX_PIN_GPMC_A1(MUX_MODE1, flags)
++#define AM33XX_GPMC_A1_RGMII2_RCTL(flags)				AM33XX_PIN_GPMC_A1(MUX_MODE2, flags)
++#define AM33XX_GPMC_A1_MMC2_DAT0(flags)					AM33XX_PIN_GPMC_A1(MUX_MODE3, flags)
++#define AM33XX_GPMC_A1_GPMC_A17(flags)					AM33XX_PIN_GPMC_A1(MUX_MODE4, flags)
++#define AM33XX_GPMC_A1_PR1_MII1_TXD3(flags)				AM33XX_PIN_GPMC_A1(MUX_MODE5, flags)
++#define AM33XX_GPMC_A1_EHRPWM0_SYNCO(flags)				AM33XX_PIN_GPMC_A1(MUX_MODE6, flags)
++#define AM33XX_GPMC_A1_GPIO1_17(flags)					AM33XX_PIN_GPMC_A1(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_A2(flags)						AM33XX_PIN_GPMC_A2(MUX_MODE0, flags)
++#define AM33XX_GPMC_A2_GMII2_TXD3(flags)				AM33XX_PIN_GPMC_A2(MUX_MODE1, flags)
++#define AM33XX_GPMC_A2_RGMII2_TD3(flags)				AM33XX_PIN_GPMC_A2(MUX_MODE2, flags)
++#define AM33XX_GPMC_A2_MMC2_DAT1(flags)					AM33XX_PIN_GPMC_A2(MUX_MODE3, flags)
++#define AM33XX_GPMC_A2_GPMC_A18(flags)					AM33XX_PIN_GPMC_A2(MUX_MODE4, flags)
++#define AM33XX_GPMC_A2_PR1_MII1_TXD2(flags)				AM33XX_PIN_GPMC_A2(MUX_MODE5, flags)
++#define AM33XX_GPMC_A2_EHRPWM1A(flags)					AM33XX_PIN_GPMC_A2(MUX_MODE6, flags)
++#define AM33XX_GPMC_A2_GPIO1_18(flags)					AM33XX_PIN_GPMC_A2(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_A3(flags)						AM33XX_PIN_GPMC_A3(MUX_MODE0, flags)
++#define AM33XX_GPMC_A3_GMII2_TXD2(flags)				AM33XX_PIN_GPMC_A3(MUX_MODE1, flags)
++#define AM33XX_GPMC_A3_RGMII2_TD2(flags)				AM33XX_PIN_GPMC_A3(MUX_MODE2, flags)
++#define AM33XX_GPMC_A3_MMC2_DAT2(flags)					AM33XX_PIN_GPMC_A3(MUX_MODE3, flags)
++#define AM33XX_GPMC_A3_GPMC_A19(flags)					AM33XX_PIN_GPMC_A3(MUX_MODE4, flags)
++#define AM33XX_GPMC_A3_PR1_MII1_TXD1(flags)				AM33XX_PIN_GPMC_A3(MUX_MODE5, flags)
++#define AM33XX_GPMC_A3_EHRPWM1B(flags)					AM33XX_PIN_GPMC_A3(MUX_MODE6, flags)
++#define AM33XX_GPMC_A3_GPIO1_19(flags)					AM33XX_PIN_GPMC_A3(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_A4(flags)						AM33XX_PIN_GPMC_A4(MUX_MODE0, flags)
++#define AM33XX_GPMC_A4_GMII2_TXD1(flags)				AM33XX_PIN_GPMC_A4(MUX_MODE1, flags)
++#define AM33XX_GPMC_A4_RGMII2_TD1(flags)				AM33XX_PIN_GPMC_A4(MUX_MODE2, flags)
++#define AM33XX_GPMC_A4_RMII2_TXD1(flags)				AM33XX_PIN_GPMC_A4(MUX_MODE3, flags)
++#define AM33XX_GPMC_A4_GPMC_A20(flags)					AM33XX_PIN_GPMC_A4(MUX_MODE4, flags)
++#define AM33XX_GPMC_A4_PR1_MII1_TXD0(flags)				AM33XX_PIN_GPMC_A4(MUX_MODE5, flags)
++#define AM33XX_GPMC_A4_EQEP1A_IN(flags)					AM33XX_PIN_GPMC_A4(MUX_MODE6, flags)
++#define AM33XX_GPMC_A4_GPIO1_20(flags)					AM33XX_PIN_GPMC_A4(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_A5(flags)						AM33XX_PIN_GPMC_A5(MUX_MODE0, flags)
++#define AM33XX_GPMC_A5_GMII2_TXD0(flags)				AM33XX_PIN_GPMC_A5(MUX_MODE1, flags)
++#define AM33XX_GPMC_A5_RGMII2_TD0(flags)				AM33XX_PIN_GPMC_A5(MUX_MODE2, flags)
++#define AM33XX_GPMC_A5_RMII2_TXD0(flags)				AM33XX_PIN_GPMC_A5(MUX_MODE3, flags)
++#define AM33XX_GPMC_A5_GPMC_A21(flags)					AM33XX_PIN_GPMC_A5(MUX_MODE4, flags)
++#define AM33XX_GPMC_A5_PR1_MII1_RXD3(flags)				AM33XX_PIN_GPMC_A5(MUX_MODE5, flags)
++#define AM33XX_GPMC_A5_EQEP1B_IN(flags)					AM33XX_PIN_GPMC_A5(MUX_MODE6, flags)
++#define AM33XX_GPMC_A5_GPIO1_21(flags)					AM33XX_PIN_GPMC_A5(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_A6(flags)						AM33XX_PIN_GPMC_A6(MUX_MODE0, flags)
++#define AM33XX_GPMC_A6_GMII2_TXCLK(flags)				AM33XX_PIN_GPMC_A6(MUX_MODE1, flags)
++#define AM33XX_GPMC_A6_RGMII2_TCLK(flags)				AM33XX_PIN_GPMC_A6(MUX_MODE2, flags)
++#define AM33XX_GPMC_A6_MMC2_DAT4(flags)					AM33XX_PIN_GPMC_A6(MUX_MODE3, flags)
++#define AM33XX_GPMC_A6_GPMC_A22(flags)					AM33XX_PIN_GPMC_A6(MUX_MODE4, flags)
++#define AM33XX_GPMC_A6_PR1_MII1_RXD2(flags)				AM33XX_PIN_GPMC_A6(MUX_MODE5, flags)
++#define AM33XX_GPMC_A6_EQEP1_INDEX(flags)				AM33XX_PIN_GPMC_A6(MUX_MODE6, flags)
++#define AM33XX_GPMC_A6_GPIO1_22(flags)					AM33XX_PIN_GPMC_A6(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_A7(flags)						AM33XX_PIN_GPMC_A7(MUX_MODE0, flags)
++#define AM33XX_GPMC_A7_GMII2_RXCLK(flags)				AM33XX_PIN_GPMC_A7(MUX_MODE1, flags)
++#define AM33XX_GPMC_A7_RGMII2_RCLK(flags)				AM33XX_PIN_GPMC_A7(MUX_MODE2, flags)
++#define AM33XX_GPMC_A7_MMC2_DAT5(flags)					AM33XX_PIN_GPMC_A7(MUX_MODE3, flags)
++#define AM33XX_GPMC_A7_GPMC_A23(flags)					AM33XX_PIN_GPMC_A7(MUX_MODE4, flags)
++#define AM33XX_GPMC_A7_PR1_MII1_RXD1(flags)				AM33XX_PIN_GPMC_A7(MUX_MODE5, flags)
++#define AM33XX_GPMC_A7_EQEP1_STROBE(flags)				AM33XX_PIN_GPMC_A7(MUX_MODE6, flags)
++#define AM33XX_GPMC_A7_GPIO1_23(flags)					AM33XX_PIN_GPMC_A7(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_A8(flags)						AM33XX_PIN_GPMC_A8(MUX_MODE0, flags)
++#define AM33XX_GPMC_A8_GMII2_RXD3(flags)				AM33XX_PIN_GPMC_A8(MUX_MODE1, flags)
++#define AM33XX_GPMC_A8_RGMII2_RD3(flags)				AM33XX_PIN_GPMC_A8(MUX_MODE2, flags)
++#define AM33XX_GPMC_A8_MMC2_DAT6(flags)					AM33XX_PIN_GPMC_A8(MUX_MODE3, flags)
++#define AM33XX_GPMC_A8_GPMC_A24(flags)					AM33XX_PIN_GPMC_A8(MUX_MODE4, flags)
++#define AM33XX_GPMC_A8_PR1_MII1_RXD0(flags)				AM33XX_PIN_GPMC_A8(MUX_MODE5, flags)
++#define AM33XX_GPMC_A8_MCASP0_ACLKX(flags)				AM33XX_PIN_GPMC_A8(MUX_MODE6, flags)
++#define AM33XX_GPMC_A8_GPIO1_24(flags)					AM33XX_PIN_GPMC_A8(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_A9(flags)						AM33XX_PIN_GPMC_A9(MUX_MODE0, flags)
++#define AM33XX_GPMC_A9_GMII2_RXD2(flags)				AM33XX_PIN_GPMC_A9(MUX_MODE1, flags)
++#define AM33XX_GPMC_A9_RGMII2_RD2(flags)				AM33XX_PIN_GPMC_A9(MUX_MODE2, flags)
++#define AM33XX_GPMC_A9_MMC2_DAT7(flags)					AM33XX_PIN_GPMC_A9(MUX_MODE3, flags)
++#define AM33XX_GPMC_A9_RMII2_CRS_DV(flags)				AM33XX_PIN_GPMC_A9(MUX_MODE3, flags)
++#define AM33XX_GPMC_A9_GPMC_A25(flags)					AM33XX_PIN_GPMC_A9(MUX_MODE4, flags)
++#define AM33XX_GPMC_A9_PR1_MII_MR1_CLK(flags)				AM33XX_PIN_GPMC_A9(MUX_MODE5, flags)
++#define AM33XX_GPMC_A9_MCASP0_FSX(flags)				AM33XX_PIN_GPMC_A9(MUX_MODE6, flags)
++#define AM33XX_GPMC_A9_GPIO1_25(flags)					AM33XX_PIN_GPMC_A9(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_A10(flags)						AM33XX_PIN_GPMC_A10(MUX_MODE0, flags)
++#define AM33XX_GPMC_A10_GMII2_RXD1(flags)				AM33XX_PIN_GPMC_A10(MUX_MODE1, flags)
++#define AM33XX_GPMC_A10_RGMII2_RD1(flags)				AM33XX_PIN_GPMC_A10(MUX_MODE2, flags)
++#define AM33XX_GPMC_A10_RMII2_RXD1(flags)				AM33XX_PIN_GPMC_A10(MUX_MODE3, flags)
++#define AM33XX_GPMC_A10_GPMC_A26(flags)					AM33XX_PIN_GPMC_A10(MUX_MODE4, flags)
++#define AM33XX_GPMC_A10_PR1_MII1_RXDV(flags)				AM33XX_PIN_GPMC_A10(MUX_MODE5, flags)
++#define AM33XX_GPMC_A10_MCASP0_AXR0(flags)				AM33XX_PIN_GPMC_A10(MUX_MODE6, flags)
++#define AM33XX_GPMC_A10_GPIO1_26(flags)					AM33XX_PIN_GPMC_A10(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_A11(flags)						AM33XX_PIN_GPMC_A11(MUX_MODE0, flags)
++#define AM33XX_GPMC_A11_GMII2_RXD0(flags)				AM33XX_PIN_GPMC_A11(MUX_MODE1, flags)
++#define AM33XX_GPMC_A11_RGMII2_RD0(flags)				AM33XX_PIN_GPMC_A11(MUX_MODE2, flags)
++#define AM33XX_GPMC_A11_RMII2_RXD0(flags)				AM33XX_PIN_GPMC_A11(MUX_MODE3, flags)
++#define AM33XX_GPMC_A11_GPMC_A27(flags)					AM33XX_PIN_GPMC_A11(MUX_MODE4, flags)
++#define AM33XX_GPMC_A11_PR1_MII1_RXER(flags)				AM33XX_PIN_GPMC_A11(MUX_MODE5, flags)
++#define AM33XX_GPMC_A11_MCASP0_AXR1(flags)				AM33XX_PIN_GPMC_A11(MUX_MODE6, flags)
++#define AM33XX_GPMC_A11_GPIO1_27(flags)					AM33XX_PIN_GPMC_A11(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_AD0(flags)						AM33XX_PIN_GPMC_AD0(MUX_MODE0, flags)
++#define AM33XX_GPMC_AD0_MMC1_DAT0(flags)				AM33XX_PIN_GPMC_AD0(MUX_MODE1, flags)
++#define AM33XX_GPMC_AD0_GPIO1_0(flags)					AM33XX_PIN_GPMC_AD0(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_AD1(flags)						AM33XX_PIN_GPMC_AD1(MUX_MODE0, flags)
++#define AM33XX_GPMC_AD1_MMC1_DAT1(flags)				AM33XX_PIN_GPMC_AD1(MUX_MODE1, flags)
++#define AM33XX_GPMC_AD1_GPIO1_1(flags)					AM33XX_PIN_GPMC_AD1(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_AD2(flags)						AM33XX_PIN_GPMC_AD2(MUX_MODE0, flags)
++#define AM33XX_GPMC_AD2_MMC1_DAT2(flags)				AM33XX_PIN_GPMC_AD2(MUX_MODE1, flags)
++#define AM33XX_GPMC_AD2_GPIO1_2(flags)					AM33XX_PIN_GPMC_AD2(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_AD3(flags)						AM33XX_PIN_GPMC_AD3(MUX_MODE0, flags)
++#define AM33XX_GPMC_AD3_MMC1_DAT3(flags)				AM33XX_PIN_GPMC_AD3(MUX_MODE1, flags)
++#define AM33XX_GPMC_AD3_GPIO1_3(flags)					AM33XX_PIN_GPMC_AD3(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_AD4(flags)						AM33XX_PIN_GPMC_AD4(MUX_MODE0, flags)
++#define AM33XX_GPMC_AD4_MMC1_DAT4(flags)				AM33XX_PIN_GPMC_AD4(MUX_MODE1, flags)
++#define AM33XX_GPMC_AD4_GPIO1_4(flags)					AM33XX_PIN_GPMC_AD4(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_AD5(flags)						AM33XX_PIN_GPMC_AD5(MUX_MODE0, flags)
++#define AM33XX_GPMC_AD5_MMC1_DAT5(flags)				AM33XX_PIN_GPMC_AD5(MUX_MODE1, flags)
++#define AM33XX_GPMC_AD5_GPIO1_5(flags)					AM33XX_PIN_GPMC_AD5(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_AD6(flags)						AM33XX_PIN_GPMC_AD6(MUX_MODE0, flags)
++#define AM33XX_GPMC_AD6_MMC1_DAT6(flags)				AM33XX_PIN_GPMC_AD6(MUX_MODE1, flags)
++#define AM33XX_GPMC_AD6_GPIO1_6(flags)					AM33XX_PIN_GPMC_AD6(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_AD7(flags)						AM33XX_PIN_GPMC_AD7(MUX_MODE0, flags)
++#define AM33XX_MMC1_DAT7(flags)						AM33XX_PIN_GPMC_AD7(MUX_MODE1, flags)
++#define AM33XX_GPMC_AD7_GPIO1_7(flags)					AM33XX_PIN_GPMC_AD7(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_AD8(flags)						AM33XX_PIN_GPMC_AD8(MUX_MODE0, flags)
++#define AM33XX_GPMC_AD8_LCD_DATA23(flags)				AM33XX_PIN_GPMC_AD8(MUX_MODE1, flags)
++#define AM33XX_GPMC_AD8_MMC1_DAT0(flags)				AM33XX_PIN_GPMC_AD8(MUX_MODE2, flags)
++#define AM33XX_GPMC_AD8_MMC2_DAT4(flags)				AM33XX_PIN_GPMC_AD8(MUX_MODE3, flags)
++#define AM33XX_GPMC_AD8_EHRPWM2A(flags)					AM33XX_PIN_GPMC_AD8(MUX_MODE4, flags)
++#define AM33XX_GPMC_AD8_PR1_MII_MT0_CLK(flags)				AM33XX_PIN_GPMC_AD8(MUX_MODE5, flags)
++#define AM33XX_GPMC_AD8_GPIO0_22(flags)					AM33XX_PIN_GPMC_AD8(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_AD9(flags)						AM33XX_PIN_GPMC_AD9(MUX_MODE0, flags)
++#define AM33XX_GPMC_AD9_LCD_DATA22(flags)				AM33XX_PIN_GPMC_AD9(MUX_MODE1, flags)
++#define AM33XX_GPMC_AD9_MMC1_DAT1(flags)				AM33XX_PIN_GPMC_AD9(MUX_MODE2, flags)
++#define AM33XX_GPMC_AD9_MMC2_DAT5(flags)				AM33XX_PIN_GPMC_AD9(MUX_MODE3, flags)
++#define AM33XX_GPMC_AD9_EHRPWM2B(flags)					AM33XX_PIN_GPMC_AD9(MUX_MODE4, flags)
++#define AM33XX_GPMC_AD9_PR1_MII0_COL(flags)				AM33XX_PIN_GPMC_AD9(MUX_MODE5, flags)
++#define AM33XX_GPMC_AD9_GPIO0_23(flags)					AM33XX_PIN_GPMC_AD9(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_AD10(flags)						AM33XX_PIN_GPMC_AD10(MUX_MODE0, flags)
++#define AM33XX_GPMC_AD10_LCD_DATA21(flags)				AM33XX_PIN_GPMC_AD10(MUX_MODE1, flags)
++#define AM33XX_GPMC_AD10_MMC1_DAT2(flags)				AM33XX_PIN_GPMC_AD10(MUX_MODE2, flags)
++#define AM33XX_GPMC_AD10_MMC2_DAT6(flags)				AM33XX_PIN_GPMC_AD10(MUX_MODE3, flags)
++#define AM33XX_GPMC_AD10_EHRPWM2_TRIPZONE_INPUT(flags)			AM33XX_PIN_GPMC_AD10(MUX_MODE4, flags)
++#define AM33XX_GPMC_AD10_PR1_MII0_TXEN(flags)				AM33XX_PIN_GPMC_AD10(MUX_MODE5, flags)
++#define AM33XX_GPMC_AD10_GPIO0_26(flags)				AM33XX_PIN_GPMC_AD10(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_AD11(flags)						AM33XX_PIN_GPMC_AD11(MUX_MODE0, flags)
++#define AM33XX_GPMC_AD11_LCD_DATA20(flags)				AM33XX_PIN_GPMC_AD11(MUX_MODE1, flags)
++#define AM33XX_GPMC_AD11_MMC1_DAT3(flags)				AM33XX_PIN_GPMC_AD11(MUX_MODE2, flags)
++#define AM33XX_GPMC_AD11_MMC2_DAT7(flags)				AM33XX_PIN_GPMC_AD11(MUX_MODE3, flags)
++#define AM33XX_GPMC_AD11_EHRPWM0_SYNCO(flags)				AM33XX_PIN_GPMC_AD11(MUX_MODE4, flags)
++#define AM33XX_GPMC_AD11_PR1_MII0_TXD3(flags)				AM33XX_PIN_GPMC_AD11(MUX_MODE5, flags)
++#define AM33XX_GPMC_AD11_GPIO0_27(flags)				AM33XX_PIN_GPMC_AD11(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_AD12(flags)						AM33XX_PIN_GPMC_AD12(MUX_MODE0, flags)
++#define AM33XX_GPMC_AD12_LCD_DATA19(flags)				AM33XX_PIN_GPMC_AD12(MUX_MODE1, flags)
++#define AM33XX_GPMC_AD12_MMC1_DAT4(flags)				AM33XX_PIN_GPMC_AD12(MUX_MODE2, flags)
++#define AM33XX_GPMC_AD12_MMC2_DAT0(flags)				AM33XX_PIN_GPMC_AD12(MUX_MODE3, flags)
++#define AM33XX_GPMC_AD12_EQEP2A_IN(flags)				AM33XX_PIN_GPMC_AD12(MUX_MODE4, flags)
++#define AM33XX_GPMC_AD12_PR1_MII0_TXD2(flags)				AM33XX_PIN_GPMC_AD12(MUX_MODE5, flags)
++#define AM33XX_GPMC_AD12_PR1_PRU0_PRU_R30_14(flags)			AM33XX_PIN_GPMC_AD12(MUX_MODE6, flags)
++#define AM33XX_GPMC_AD12_GPIO1_12(flags)				AM33XX_PIN_GPMC_AD12(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_AD13(flags)						AM33XX_PIN_GPMC_AD13(MUX_MODE0, flags)
++#define AM33XX_GPMC_AD13_LCD_DATA18(flags)				AM33XX_PIN_GPMC_AD13(MUX_MODE1, flags)
++#define AM33XX_GPMC_AD13_MMC1_DAT5(flags)				AM33XX_PIN_GPMC_AD13(MUX_MODE2, flags)
++#define AM33XX_GPMC_AD13_MMC2_DAT1(flags)				AM33XX_PIN_GPMC_AD13(MUX_MODE3, flags)
++#define AM33XX_GPMC_AD13_EQEP2B_IN(flags)				AM33XX_PIN_GPMC_AD13(MUX_MODE4, flags)
++#define AM33XX_GPMC_AD13_PR1_MII0_TXD1(flags)				AM33XX_PIN_GPMC_AD13(MUX_MODE5, flags)
++#define AM33XX_GPMC_AD13_PR1_PRU0_PRU_R30_15(flags)			AM33XX_PIN_GPMC_AD13(MUX_MODE6, flags)
++#define AM33XX_GPMC_AD13_GPIO1_13(flags)				AM33XX_PIN_GPMC_AD13(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_AD14(flags)						AM33XX_PIN_GPMC_AD14(MUX_MODE0, flags)
++#define AM33XX_GPMC_AD14_LCD_DATA17(flags)				AM33XX_PIN_GPMC_AD14(MUX_MODE1, flags)
++#define AM33XX_GPMC_AD14_MMC1_DAT6(flags)				AM33XX_PIN_GPMC_AD14(MUX_MODE2, flags)
++#define AM33XX_GPMC_AD14_MMC2_DAT2(flags)				AM33XX_PIN_GPMC_AD14(MUX_MODE3, flags)
++#define AM33XX_GPMC_AD14_EQEP2_INDEX(flags)				AM33XX_PIN_GPMC_AD14(MUX_MODE4, flags)
++#define AM33XX_GPMC_AD14_PR1_MII0_TXD0(flags)				AM33XX_PIN_GPMC_AD14(MUX_MODE5, flags)
++#define AM33XX_GPMC_AD14_PR1_PRU0_PRU_R31_14(flags)			AM33XX_PIN_GPMC_AD14(MUX_MODE6, flags)
++#define AM33XX_GPMC_AD14_GPIO1_14(flags)				AM33XX_PIN_GPMC_AD14(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_AD15(flags)						AM33XX_PIN_GPMC_AD15(MUX_MODE0, flags)
++#define AM33XX_GPMC_AD15_LCD_DATA16(flags)				AM33XX_PIN_GPMC_AD15(MUX_MODE1, flags)
++#define AM33XX_GPMC_AD15_MMC1_DAT7(flags)				AM33XX_PIN_GPMC_AD15(MUX_MODE2, flags)
++#define AM33XX_GPMC_AD15_MMC2_DAT3(flags)				AM33XX_PIN_GPMC_AD15(MUX_MODE3, flags)
++#define AM33XX_GPMC_AD15_EQEP2_STROBE(flags)				AM33XX_PIN_GPMC_AD15(MUX_MODE4, flags)
++#define AM33XX_GPMC_AD15_PR1_ECAP0_ECAP_CAPIN_APWM_O(flags)		AM33XX_PIN_GPMC_AD15(MUX_MODE5, flags)
++#define AM33XX_GPMC_AD15_PR1_PRU0_PRU_R31_15(flags)			AM33XX_PIN_GPMC_AD15(MUX_MODE6, flags)
++#define AM33XX_GPMC_AD15_GPIO1_15(flags)				AM33XX_PIN_GPMC_AD15(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_ADVN_ALE(flags)					AM33XX_PIN_GPMC_ADVN_ALE(MUX_MODE0, flags)
++#define AM33XX_GPMC_ADVN_ALE_TIMER4(flags)				AM33XX_PIN_GPMC_ADVN_ALE(MUX_MODE2, flags)
++#define AM33XX_GPMC_ADVN_ALE_GPIO2_2(flags)				AM33XX_PIN_GPMC_ADVN_ALE(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_BEN0_CLE(flags)					AM33XX_PIN_GPMC_BEN0_CLE(MUX_MODE0, flags)
++#define AM33XX_GPMC_BEN0_CLE_TIMER5(flags)				AM33XX_PIN_GPMC_BEN0_CLE(MUX_MODE2, flags)
++#define AM33XX_GPMC_BEN0_CLE_GPIO2_5(flags)				AM33XX_PIN_GPMC_BEN0_CLE(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_BEN1(flags)						AM33XX_PIN_GPMC_BEN1(MUX_MODE0, flags)
++#define AM33XX_GPMC_BEN1_GMII2_COL(flags)				AM33XX_PIN_GPMC_BEN1(MUX_MODE1, flags)
++#define AM33XX_GPMC_BEN1_GPMC_CSN6(flags)				AM33XX_PIN_GPMC_BEN1(MUX_MODE2, flags)
++#define AM33XX_GPMC_BEN1_MMC2_DAT3(flags)				AM33XX_PIN_GPMC_BEN1(MUX_MODE3, flags)
++#define AM33XX_GPMC_BEN1_GPMC_DIR(flags)				AM33XX_PIN_GPMC_BEN1(MUX_MODE4, flags)
++#define AM33XX_GPMC_BEN1_PR1_MII1_RXLINK(flags)				AM33XX_PIN_GPMC_BEN1(MUX_MODE5, flags)
++#define AM33XX_GPMC_BEN1_MCASP0_ACLKR(flags)				AM33XX_PIN_GPMC_BEN1(MUX_MODE6, flags)
++#define AM33XX_GPMC_BEN1_GPIO1_28(flags)				AM33XX_PIN_GPMC_BEN1(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_CLK(flags)						AM33XX_PIN_GPMC_CLK(MUX_MODE0, flags)
++#define AM33XX_GPMC_CLK_LCD_MEMORY_CLK(flags)				AM33XX_PIN_GPMC_CLK(MUX_MODE1, flags)
++#define AM33XX_GPMC_CLK_GPMC_WAIT1(flags)				AM33XX_PIN_GPMC_CLK(MUX_MODE2, flags)
++#define AM33XX_GPMC_CLK_MMC2_CLK(flags)					AM33XX_PIN_GPMC_CLK(MUX_MODE3, flags)
++#define AM33XX_GPMC_CLK_PR1_MII1_CRS(flags)				AM33XX_PIN_GPMC_CLK(MUX_MODE4, flags)
++#define AM33XX_GPMC_CLK_PR1_MDIO_MDCLK(flags)				AM33XX_PIN_GPMC_CLK(MUX_MODE5, flags)
++#define AM33XX_GPMC_CLK_MCASP0_FSR(flags)				AM33XX_PIN_GPMC_CLK(MUX_MODE6, flags)
++#define AM33XX_GPMC_CLK_GPIO2_1(flags)					AM33XX_PIN_GPMC_CLK(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_CSN0(flags)						AM33XX_PIN_GPMC_CSN0(MUX_MODE0, flags)
++#define AM33XX_GPMC_CSN0_GPIO1_29(flags)				AM33XX_PIN_GPMC_CSN0(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_CSN1(flags)						AM33XX_PIN_GPMC_CSN1(MUX_MODE0, flags)
++#define AM33XX_GPMC_CSN1_GPMC_CLK(flags)				AM33XX_PIN_GPMC_CSN1(MUX_MODE1, flags)
++#define AM33XX_GPMC_CSN1_MMC1_CLK(flags)				AM33XX_PIN_GPMC_CSN1(MUX_MODE2, flags)
++#define AM33XX_GPMC_CSN1_PR1_EDIO_DATA_IN6(flags)			AM33XX_PIN_GPMC_CSN1(MUX_MODE3, flags)
++#define AM33XX_GPMC_CSN1_PR1_EDIO_DATA_OUT6(flags)			AM33XX_PIN_GPMC_CSN1(MUX_MODE4, flags)
++#define AM33XX_GPMC_CSN1_PR1_PRU1_PRU_R30_12(flags)			AM33XX_PIN_GPMC_CSN1(MUX_MODE5, flags)
++#define AM33XX_GPMC_CSN1_PR1_PRU1_PRU_R31_12(flags)			AM33XX_PIN_GPMC_CSN1(MUX_MODE6, flags)
++#define AM33XX_GPMC_CSN1_GPIO1_30(flags)				AM33XX_PIN_GPMC_CSN1(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_CSN2(flags)						AM33XX_PIN_GPMC_CSN2(MUX_MODE0, flags)
++#define AM33XX_GPMC_CSN2_GPMC_BE1N(flags)				AM33XX_PIN_GPMC_CSN2(MUX_MODE1, flags)
++#define AM33XX_GPMC_CSN2_MMC1_CMD(flags)				AM33XX_PIN_GPMC_CSN2(MUX_MODE2, flags)
++#define AM33XX_GPMC_CSN2_PR1_EDIO_DATA_IN7(flags)			AM33XX_PIN_GPMC_CSN2(MUX_MODE3, flags)
++#define AM33XX_GPMC_CSN2_PR1_EDIO_DATA_OUT7(flags)			AM33XX_PIN_GPMC_CSN2(MUX_MODE4, flags)
++#define AM33XX_GPMC_CSN2_PR1_PRU1_PRU_R30_13(flags)			AM33XX_PIN_GPMC_CSN2(MUX_MODE5, flags)
++#define AM33XX_GPMC_CSN2_PR1_PRU1_PRU_R31_13(flags)			AM33XX_PIN_GPMC_CSN2(MUX_MODE6, flags)
++#define AM33XX_GPMC_CSN2_GPIO1_31(flags)				AM33XX_PIN_GPMC_CSN2(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_CSN3(flags)						AM33XX_PIN_GPMC_CSN3(MUX_MODE0, flags)
++#define AM33XX_GPMC_CSN3_GPMC_CSN3_GPMC_A3(flags)			AM33XX_PIN_GPMC_CSN3(MUX_MODE1, flags)
++#define AM33XX_GPMC_CSN3_RMII2_CRS_DV(flags)				AM33XX_PIN_GPMC_CSN3(MUX_MODE2, flags)
++#define AM33XX_GPMC_CSN3_MMC2_CMD(flags)				AM33XX_PIN_GPMC_CSN3(MUX_MODE3, flags)
++#define AM33XX_GPMC_CSN3_PR1_MII0_CRS(flags)				AM33XX_PIN_GPMC_CSN3(MUX_MODE4, flags)
++#define AM33XX_GPMC_CSN3_PR1_MDIO_DATA(flags)				AM33XX_PIN_GPMC_CSN3(MUX_MODE5, flags)
++#define AM33XX_GPMC_CSN3_EMU4(flags)					AM33XX_PIN_GPMC_CSN3(MUX_MODE6, flags)
++#define AM33XX_GPMC_CSN3_GPIO2_0(flags)					AM33XX_PIN_GPMC_CSN3(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_OEN_REN(flags)					AM33XX_PIN_GPMC_OEN_REN(MUX_MODE0, flags)
++#define AM33XX_GPMC_OEN_REN_TIMER7(flags)				AM33XX_PIN_GPMC_OEN_REN(MUX_MODE2, flags)
++#define AM33XX_GPMC_OEN_REN_GPIO2_3(flags)				AM33XX_PIN_GPMC_OEN_REN(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_WAIT0(flags)					AM33XX_PIN_GPMC_WAIT0(MUX_MODE0, flags)
++#define AM33XX_GPMC_WAIT0_GMII2_CRS(flags)				AM33XX_PIN_GPMC_WAIT0(MUX_MODE1, flags)
++#define AM33XX_GPMC_WAIT0_GPMC_CSN4(flags)				AM33XX_PIN_GPMC_WAIT0(MUX_MODE2, flags)
++#define AM33XX_GPMC_WAIT0_RMII2_CRS_DV(flags)				AM33XX_PIN_GPMC_WAIT0(MUX_MODE3, flags)
++#define AM33XX_GPMC_WAIT0_MMC1_SDCD(flags)				AM33XX_PIN_GPMC_WAIT0(MUX_MODE4, flags)
++#define AM33XX_GPMC_WAIT0_PR1_MII1_COL(flags)				AM33XX_PIN_GPMC_WAIT0(MUX_MODE5, flags)
++#define AM33XX_GPMC_WAIT0_UART4_RXD(flags)				AM33XX_PIN_GPMC_WAIT0(MUX_MODE6, flags)
++#define AM33XX_GPMC_WAIT0_GPIO0_30(flags)				AM33XX_PIN_GPMC_WAIT0(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_WEN(flags)						AM33XX_PIN_GPMC_WEN(MUX_MODE0, flags)
++#define AM33XX_GPMC_WEN_TIMER6(flags)					AM33XX_PIN_GPMC_WEN(MUX_MODE2, flags)
++#define AM33XX_GPMC_WEN_GPIO2_4(flags)					AM33XX_PIN_GPMC_WEN(MUX_MODE7, flags)
++
++#define AM33XX_GPMC_WPN(flags)						AM33XX_PIN_GPMC_WPN(MUX_MODE0, flags)
++#define AM33XX_GPMC_WPN_GMII2_RXERR(flags)				AM33XX_PIN_GPMC_WPN(MUX_MODE1, flags)
++#define AM33XX_GPMC_WPN_GPMC_CSN5(flags)				AM33XX_PIN_GPMC_WPN(MUX_MODE2, flags)
++#define AM33XX_GPMC_WPN_RMII2_RXERR(flags)				AM33XX_PIN_GPMC_WPN(MUX_MODE3, flags)
++#define AM33XX_GPMC_WPN_MMC2_SDCD(flags)				AM33XX_PIN_GPMC_WPN(MUX_MODE4, flags)
++#define AM33XX_GPMC_WPN_PR1_MII1_TXEN(flags)				AM33XX_PIN_GPMC_WPN(MUX_MODE5, flags)
++#define AM33XX_GPMC_WPN_UART4_TXD(flags)				AM33XX_PIN_GPMC_WPN(MUX_MODE6, flags)
++#define AM33XX_GPMC_WPN_GPIO0_31(flags)					AM33XX_PIN_GPMC_WPN(MUX_MODE7, flags)
++
++#define AM33XX_I2C0_SDA(flags)						AM33XX_PIN_I2C0_SDA(MUX_MODE0, flags)
++#define AM33XX_I2C0_SDA_TIMER4(flags)					AM33XX_PIN_I2C0_SDA(MUX_MODE1, flags)
++#define AM33XX_I2C0_SDA_UART2_CTSN(flags)				AM33XX_PIN_I2C0_SDA(MUX_MODE2, flags)
++#define AM33XX_I2C0_SDA_ECAP2_IN_PWM2_OUT(flags)			AM33XX_PIN_I2C0_SDA(MUX_MODE3, flags)
++#define AM33XX_I2C0_SDA_GPIO3_5(flags)					AM33XX_PIN_I2C0_SDA(MUX_MODE7, flags)
++
++#define AM33XX_I2C0_SCL(flags)						AM33XX_PIN_I2C0_SCL(MUX_MODE0, flags)
++#define AM33XX_I2C0_SCL_TIMER7(flags)					AM33XX_PIN_I2C0_SCL(MUX_MODE1, flags)
++#define AM33XX_I2C0_SCL_UART2_RTSN(flags)				AM33XX_PIN_I2C0_SCL(MUX_MODE2, flags)
++#define AM33XX_I2C0_SCL_ECAP1_IN_PWM1_OUT(flags)			AM33XX_PIN_I2C0_SCL(MUX_MODE3, flags)
++#define AM33XX_I2C0_SCL_GPIO3_6(flags)					AM33XX_PIN_I2C0_SCL(MUX_MODE7, flags)
++
++#define AM33XX_LCD_AC_BIAS_EN(flags)					AM33XX_PIN_LCD_AC_BIAS_EN(MUX_MODE0, flags)
++#define AM33XX_LCD_AC_BIAS_EN_GPMC_A11(flags)				AM33XX_PIN_LCD_AC_BIAS_EN(MUX_MODE1, flags)
++#define AM33XX_LCD_AC_BIAS_EN_PR1_MII1_CRS(flags)			AM33XX_PIN_LCD_AC_BIAS_EN(MUX_MODE2, flags)
++#define AM33XX_LCD_AC_BIAS_EN_PR1_EDIO_DATA_IN5(flags)			AM33XX_PIN_LCD_AC_BIAS_EN(MUX_MODE3, flags)
++#define AM33XX_LCD_AC_BIAS_EN_PR1_EDIO_DATA_OUT5(flags)			AM33XX_PIN_LCD_AC_BIAS_EN(MUX_MODE4, flags)
++#define AM33XX_LCD_AC_BIAS_EN_PR1_PRU1_PRU_R30_11(flags)		AM33XX_PIN_LCD_AC_BIAS_EN(MUX_MODE5, flags)
++#define AM33XX_LCD_AC_BIAS_EN_PR1_PRU1_PRU_R31_11(flags)		AM33XX_PIN_LCD_AC_BIAS_EN(MUX_MODE6, flags)
++#define AM33XX_LCD_AC_BIAS_EN_GPIO2_25(flags)				AM33XX_PIN_LCD_AC_BIAS_EN(MUX_MODE7, flags)
++
++#define AM33XX_LCD_DATA0(flags)						AM33XX_PIN_LCD_DATA0(MUX_MODE0, flags)
++#define AM33XX_LCD_DATA0_GPMC_A0(flags)					AM33XX_PIN_LCD_DATA0(MUX_MODE1, flags)
++#define AM33XX_LCD_DATA0_PR1_MII_MT0_CLK(flags)				AM33XX_PIN_LCD_DATA0(MUX_MODE2, flags)
++#define AM33XX_LCD_DATA0_EHRPWM2A(flags)				AM33XX_PIN_LCD_DATA0(MUX_MODE3, flags)
++#define AM33XX_LCD_DATA0_PR1_PRU1_PRU_R30_0(flags)			AM33XX_PIN_LCD_DATA0(MUX_MODE5, flags)
++#define AM33XX_LCD_DATA0_PR1_PRU1_PRU_R31_0(flags)			AM33XX_PIN_LCD_DATA0(MUX_MODE6, flags)
++#define AM33XX_LCD_DATA0_GPIO2_6(flags)					AM33XX_PIN_LCD_DATA0(MUX_MODE7, flags)
++
++#define AM33XX_LCD_DATA1(flags)						AM33XX_PIN_LCD_DATA1(MUX_MODE0, flags)
++#define AM33XX_LCD_DATA1_GPMC_A1(flags)					AM33XX_PIN_LCD_DATA1(MUX_MODE1, flags)
++#define AM33XX_LCD_DATA1_PR1_MII0_TXEN(flags)				AM33XX_PIN_LCD_DATA1(MUX_MODE2, flags)
++#define AM33XX_LCD_DATA1_EHRPWM2B(flags)				AM33XX_PIN_LCD_DATA1(MUX_MODE3, flags)
++#define AM33XX_LCD_DATA1_PR1_PRU1_PRU_R30_1(flags)			AM33XX_PIN_LCD_DATA1(MUX_MODE5, flags)
++#define AM33XX_LCD_DATA1_PR1_PRU1_PRU_R31_1(flags)			AM33XX_PIN_LCD_DATA1(MUX_MODE6, flags)
++#define AM33XX_LCD_DATA1_GPIO2_7(flags)					AM33XX_PIN_LCD_DATA1(MUX_MODE7, flags)
++
++#define AM33XX_LCD_DATA2(flags)						AM33XX_PIN_LCD_DATA2(MUX_MODE0, flags)
++#define AM33XX_LCD_DATA2_GPMC_A2(flags)					AM33XX_PIN_LCD_DATA2(MUX_MODE1, flags)
++#define AM33XX_LCD_DATA2_PR1_MII0_TXD3(flags)				AM33XX_PIN_LCD_DATA2(MUX_MODE2, flags)
++#define AM33XX_LCD_DATA2_EHRPWM2_TRIPZONE_INPUT(flags)			AM33XX_PIN_LCD_DATA2(MUX_MODE3, flags)
++#define AM33XX_LCD_DATA2_PR1_PRU1_PRU_R30_2(flags)			AM33XX_PIN_LCD_DATA2(MUX_MODE5, flags)
++#define AM33XX_LCD_DATA2_PR1_PRU1_PRU_R31_2(flags)			AM33XX_PIN_LCD_DATA2(MUX_MODE6, flags)
++#define AM33XX_LCD_DATA2_GPIO2_8(flags)					AM33XX_PIN_LCD_DATA2(MUX_MODE7, flags)
++
++#define AM33XX_LCD_DATA3(flags)						AM33XX_PIN_LCD_DATA3(MUX_MODE0, flags)
++#define AM33XX_LCD_DATA3_GPMC_A3(flags)					AM33XX_PIN_LCD_DATA3(MUX_MODE1, flags)
++#define AM33XX_LCD_DATA3_PR1_MII0_TXD2(flags)				AM33XX_PIN_LCD_DATA3(MUX_MODE2, flags)
++#define AM33XX_LCD_DATA3_LCD_DATA3_EHRPWM0_SYNCO(flags)			AM33XX_PIN_LCD_DATA3(MUX_MODE3, flags)
++#define AM33XX_LCD_DATA3_PR1_PRU1_PRU_R30_3(flags)			AM33XX_PIN_LCD_DATA3(MUX_MODE5, flags)
++#define AM33XX_LCD_DATA3_PR1_PRU1_PRU_R31_3(flags)			AM33XX_PIN_LCD_DATA3(MUX_MODE6, flags)
++#define AM33XX_LCD_DATA3_GPIO2_9(flags)					AM33XX_PIN_LCD_DATA3(MUX_MODE7, flags)
++
++#define AM33XX_LCD_DATA4(flags)						AM33XX_PIN_LCD_DATA4(MUX_MODE0, flags)
++#define AM33XX_LCD_DATA4_GPMC_A4(flags)					AM33XX_PIN_LCD_DATA4(MUX_MODE1, flags)
++#define AM33XX_LCD_DATA4_PR1_MII0_TXD1(flags)				AM33XX_PIN_LCD_DATA4(MUX_MODE2, flags)
++#define AM33XX_LCD_DATA4_EQEP2A_IN(flags)				AM33XX_PIN_LCD_DATA4(MUX_MODE3, flags)
++#define AM33XX_LCD_DATA4_PR1_PRU1_PRU_R30_4(flags)			AM33XX_PIN_LCD_DATA4(MUX_MODE5, flags)
++#define AM33XX_LCD_DATA4_PR1_PRU1_PRU_R31_4(flags)			AM33XX_PIN_LCD_DATA4(MUX_MODE6, flags)
++#define AM33XX_LCD_DATA4_GPIO2_10(flags)				AM33XX_PIN_LCD_DATA4(MUX_MODE7, flags)
++
++#define AM33XX_LCD_DATA5(flags)						AM33XX_PIN_LCD_DATA5(MUX_MODE0, flags)
++#define AM33XX_LCD_DATA5_GPMC_A5(flags)					AM33XX_PIN_LCD_DATA5(MUX_MODE1, flags)
++#define AM33XX_LCD_DATA5_PR1_MII0_TXD0(flags)				AM33XX_PIN_LCD_DATA5(MUX_MODE2, flags)
++#define AM33XX_LCD_DATA5_EQEP2B_IN(flags)				AM33XX_PIN_LCD_DATA5(MUX_MODE3, flags)
++#define AM33XX_LCD_DATA5_PR1_PRU1_PRU_R30_5(flags)			AM33XX_PIN_LCD_DATA5(MUX_MODE5, flags)
++#define AM33XX_LCD_DATA5_PR1_PRU1_PRU_R31_5(flags)			AM33XX_PIN_LCD_DATA5(MUX_MODE6, flags)
++#define AM33XX_LCD_DATA5_GPIO2_11(flags)				AM33XX_PIN_LCD_DATA5(MUX_MODE7, flags)
++
++#define AM33XX_LCD_DATA6(flags)						AM33XX_PIN_LCD_DATA6(MUX_MODE0, flags)
++#define AM33XX_LCD_DATA6_GPMC_A6(flags)					AM33XX_PIN_LCD_DATA6(MUX_MODE1, flags)
++#define AM33XX_LCD_DATA6_PR1_EDIO_DATA_IN6(flags)			AM33XX_PIN_LCD_DATA6(MUX_MODE2, flags)
++#define AM33XX_LCD_DATA6_EQEP2_INDEX(flags)				AM33XX_PIN_LCD_DATA6(MUX_MODE3, flags)
++#define AM33XX_LCD_DATA6_PR1_EDIO_DATA_OUT6(flags)			AM33XX_PIN_LCD_DATA6(MUX_MODE4, flags)
++#define AM33XX_LCD_DATA6_PR1_PRU1_PRU_R30_6(flags)			AM33XX_PIN_LCD_DATA6(MUX_MODE5, flags)
++#define AM33XX_LCD_DATA6_PR1_PRU1_PRU_R31_6(flags)			AM33XX_PIN_LCD_DATA6(MUX_MODE6, flags)
++#define AM33XX_LCD_DATA6_GPIO2_12(flags)				AM33XX_PIN_LCD_DATA6(MUX_MODE7, flags)
++
++#define AM33XX_LCD_DATA7(flags)						AM33XX_PIN_LCD_DATA7(MUX_MODE0, flags)
++#define AM33XX_LCD_DATA7_GPMC_A7(flags)					AM33XX_PIN_LCD_DATA7(MUX_MODE1, flags)
++#define AM33XX_LCD_DATA7_PR1_EDIO_DATA_IN7(flags)			AM33XX_PIN_LCD_DATA7(MUX_MODE2, flags)
++#define AM33XX_LCD_DATA7_EQEP2_STROBE(flags)				AM33XX_PIN_LCD_DATA7(MUX_MODE3, flags)
++#define AM33XX_LCD_DATA7_PR1_EDIO_DATA_OUT7(flags)			AM33XX_PIN_LCD_DATA7(MUX_MODE4, flags)
++#define AM33XX_LCD_DATA7_PR1_PRU1_PRU_R30_7(flags)			AM33XX_PIN_LCD_DATA7(MUX_MODE5, flags)
++#define AM33XX_LCD_DATA7_PR1_PRU1_PRU_R31_7(flags)			AM33XX_PIN_LCD_DATA7(MUX_MODE6, flags)
++#define AM33XX_LCD_DATA7_GPIO2_13(flags)				AM33XX_PIN_LCD_DATA7(MUX_MODE7, flags)
++
++#define AM33XX_LCD_DATA8(flags)						AM33XX_PIN_LCD_DATA8(MUX_MODE0, flags)
++#define AM33XX_LCD_DATA8_GPMC_A12(flags)				AM33XX_PIN_LCD_DATA8(MUX_MODE1, flags)
++#define AM33XX_LCD_DATA8_EHRPWM1_TRIPZONE_INPUT(flags)			AM33XX_PIN_LCD_DATA8(MUX_MODE2, flags)
++#define AM33XX_LCD_DATA8_MCASP0_ACLKX(flags)				AM33XX_PIN_LCD_DATA8(MUX_MODE3, flags)
++#define AM33XX_LCD_DATA8_UART5_TXD(flags)				AM33XX_PIN_LCD_DATA8(MUX_MODE4, flags)
++#define AM33XX_LCD_DATA8_PR1_MII0_RXD3(flags)				AM33XX_PIN_LCD_DATA8(MUX_MODE5, flags)
++#define AM33XX_LCD_DATA8_UART2_CTSN(flags)				AM33XX_PIN_LCD_DATA8(MUX_MODE6, flags)
++#define AM33XX_LCD_DATA8_GPIO2_14(flags)				AM33XX_PIN_LCD_DATA8(MUX_MODE7, flags)
++
++#define AM33XX_LCD_DATA9(flags)						AM33XX_PIN_LCD_DATA9(MUX_MODE0, flags)
++#define AM33XX_LCD_DATA9_GPMC_A13(flags)				AM33XX_PIN_LCD_DATA9(MUX_MODE1, flags)
++#define AM33XX_LCD_DATA9_EHRPWM0_SYNCO(flags)				AM33XX_PIN_LCD_DATA9(MUX_MODE2, flags)
++#define AM33XX_LCD_DATA9_MCASP0_FSX(flags)				AM33XX_PIN_LCD_DATA9(MUX_MODE3, flags)
++#define AM33XX_LCD_DATA9_UART5_RXD(flags)				AM33XX_PIN_LCD_DATA9(MUX_MODE4, flags)
++#define AM33XX_LCD_DATA9_PR1_MII0_RXD2(flags)				AM33XX_PIN_LCD_DATA9(MUX_MODE5, flags)
++#define AM33XX_LCD_DATA9_UART2_RTSN(flags)				AM33XX_PIN_LCD_DATA9(MUX_MODE6, flags)
++#define AM33XX_LCD_DATA9_GPIO2_15(flags)				AM33XX_PIN_LCD_DATA9(MUX_MODE7, flags)
++
++#define AM33XX_LCD_DATA10(flags)					AM33XX_PIN_LCD_DATA10(MUX_MODE0, flags)
++#define AM33XX_LCD_DATA10_GPMC_A14(flags)				AM33XX_PIN_LCD_DATA10(MUX_MODE1, flags)
++#define AM33XX_LCD_DATA10_EHRPWM1A(flags)				AM33XX_PIN_LCD_DATA10(MUX_MODE2, flags)
++#define AM33XX_LCD_DATA10_MCASP0_AXR0(flags)				AM33XX_PIN_LCD_DATA10(MUX_MODE3, flags)
++#define AM33XX_LCD_DATA10_PR1_MII0_RXD1(flags)				AM33XX_PIN_LCD_DATA10(MUX_MODE5, flags)
++#define AM33XX_LCD_DATA10_UART3_CTSN(flags)				AM33XX_PIN_LCD_DATA10(MUX_MODE6, flags)
++#define AM33XX_LCD_DATA10_GPIO2_16(flags)				AM33XX_PIN_LCD_DATA10(MUX_MODE7, flags)
++
++#define AM33XX_LCD_DATA11(flags)					AM33XX_PIN_LCD_DATA11(MUX_MODE0, flags)
++#define AM33XX_LCD_DATA11_GPMC_A15(flags)				AM33XX_PIN_LCD_DATA11(MUX_MODE1, flags)
++#define AM33XX_LCD_DATA11_EHRPWM1B(flags)				AM33XX_PIN_LCD_DATA11(MUX_MODE2, flags)
++#define AM33XX_LCD_DATA11_MCASP0_AHCLKR(flags)				AM33XX_PIN_LCD_DATA11(MUX_MODE3, flags)
++#define AM33XX_LCD_DATA11_MCASP0_AXR2(flags)				AM33XX_PIN_LCD_DATA11(MUX_MODE4, flags)
++#define AM33XX_LCD_DATA11_PR1_MII0_RXD0(flags)				AM33XX_PIN_LCD_DATA11(MUX_MODE5, flags)
++#define AM33XX_LCD_DATA11_UART3_RTSN(flags)				AM33XX_PIN_LCD_DATA11(MUX_MODE6, flags)
++#define AM33XX_LCD_DATA11_GPIO2_17(flags)				AM33XX_PIN_LCD_DATA11(MUX_MODE7, flags)
++
++#define AM33XX_LCD_DATA12_LCD_DATA12(flags)				AM33XX_PIN_LCD_DATA12(MUX_MODE0, flags)
++#define AM33XX_LCD_DATA12_GPMC_A16(flags)				AM33XX_PIN_LCD_DATA12(MUX_MODE1, flags)
++#define AM33XX_LCD_DATA12_EQEP1A_IN(flags)				AM33XX_PIN_LCD_DATA12(MUX_MODE2, flags)
++#define AM33XX_LCD_DATA12_MCASP0_ACLKR(flags)				AM33XX_PIN_LCD_DATA12(MUX_MODE3, flags)
++#define AM33XX_LCD_DATA12_MCASP0_AXR2(flags)				AM33XX_PIN_LCD_DATA12(MUX_MODE4, flags)
++#define AM33XX_LCD_DATA12_PR1_MII0_RXLINK(flags)			AM33XX_PIN_LCD_DATA12(MUX_MODE5, flags)
++#define AM33XX_LCD_DATA12_UART4_CTSN(flags)				AM33XX_PIN_LCD_DATA12(MUX_MODE6, flags)
++#define AM33XX_LCD_DATA12_GPIO0_8(flags)				AM33XX_PIN_LCD_DATA12(MUX_MODE7, flags)
++
++#define AM33XX_LCD_DATA13_LCD_DATA13(flags)				AM33XX_PIN_LCD_DATA13(MUX_MODE0, flags)
++#define AM33XX_LCD_DATA13_GPMC_A17(flags)				AM33XX_PIN_LCD_DATA13(MUX_MODE1, flags)
++#define AM33XX_LCD_DATA13_EQEP1B_IN(flags)				AM33XX_PIN_LCD_DATA13(MUX_MODE2, flags)
++#define AM33XX_LCD_DATA13_MCASP0_FSR(flags)				AM33XX_PIN_LCD_DATA13(MUX_MODE3, flags)
++#define AM33XX_LCD_DATA13_MCASP0_AXR3(flags)				AM33XX_PIN_LCD_DATA13(MUX_MODE4, flags)
++#define AM33XX_LCD_DATA13_PR1_MII0_RXER(flags)				AM33XX_PIN_LCD_DATA13(MUX_MODE5, flags)
++#define AM33XX_LCD_DATA13_UART4_RTSN(flags)				AM33XX_PIN_LCD_DATA13(MUX_MODE6, flags)
++#define AM33XX_LCD_DATA13_GPIO0_9(flags)				AM33XX_PIN_LCD_DATA13(MUX_MODE7, flags)
++
++#define AM33XX_LCD_DATA14(flags)					AM33XX_PIN_LCD_DATA14(MUX_MODE0, flags)
++#define AM33XX_LCD_DATA14_GPMC_A18(flags)				AM33XX_PIN_LCD_DATA14(MUX_MODE1, flags)
++#define AM33XX_LCD_DATA14_EQEP1_INDEX(flags)				AM33XX_PIN_LCD_DATA14(MUX_MODE2, flags)
++#define AM33XX_LCD_DATA14_MCASP0_AXR1(flags)				AM33XX_PIN_LCD_DATA14(MUX_MODE3, flags)
++#define AM33XX_LCD_DATA14_UART5_RXD(flags)				AM33XX_PIN_LCD_DATA14(MUX_MODE4, flags)
++#define AM33XX_LCD_DATA14_PR1_MII_MR0_CLK(flags)			AM33XX_PIN_LCD_DATA14(MUX_MODE5, flags)
++#define AM33XX_LCD_DATA14_UART5_CTSN(flags)				AM33XX_PIN_LCD_DATA14(MUX_MODE6, flags)
++#define AM33XX_LCD_DATA14_GPIO0_10(flags)				AM33XX_PIN_LCD_DATA14(MUX_MODE7, flags)
++
++#define AM33XX_LCD_DATA15(flags)					AM33XX_PIN_LCD_DATA15(MUX_MODE0, flags)
++#define AM33XX_LCD_DATA15_GPMC_A19(flags)				AM33XX_PIN_LCD_DATA15(MUX_MODE1, flags)
++#define AM33XX_LCD_DATA15_EQEP1_STROBE(flags)				AM33XX_PIN_LCD_DATA15(MUX_MODE2, flags)
++#define AM33XX_LCD_DATA15_MCASP0_AHCLKX(flags)				AM33XX_PIN_LCD_DATA15(MUX_MODE3, flags)
++#define AM33XX_LCD_DATA15_MCASP0_AXR3(flags)				AM33XX_PIN_LCD_DATA15(MUX_MODE4, flags)
++#define AM33XX_LCD_DATA15_PR1_MII0_RXDV(flags)				AM33XX_PIN_LCD_DATA15(MUX_MODE5, flags)
++#define AM33XX_LCD_DATA15_UART5_RTSN(flags)				AM33XX_PIN_LCD_DATA15(MUX_MODE6, flags)
++#define AM33XX_LCD_DATA15_GPIO0_11(flags)				AM33XX_PIN_LCD_DATA15(MUX_MODE7, flags)
++
++#define AM33XX_LCD_HSYNC(flags)						AM33XX_PIN_LCD_HSYNC(MUX_MODE0, flags)
++#define AM33XX_LCD_HSYNC_GPMC_A9(flags)					AM33XX_PIN_LCD_HSYNC(MUX_MODE1, flags)
++#define AM33XX_LCD_HSYNC_GPMC_A2(flags)					AM33XX_PIN_LCD_HSYNC(MUX_MODE2, flags)
++#define AM33XX_LCD_HSYNC_PR1_EDIO_DATA_IN3(flags)			AM33XX_PIN_LCD_HSYNC(MUX_MODE3, flags)
++#define AM33XX_LCD_HSYNC_PR1_EDIO_DATA_OUT3(flags)			AM33XX_PIN_LCD_HSYNC(MUX_MODE4, flags)
++#define AM33XX_LCD_HSYNC_PR1_PRU1_PRU_R30_9(flags)			AM33XX_PIN_LCD_HSYNC(MUX_MODE5, flags)
++#define AM33XX_LCD_HSYNC_PR1_PRU1_PRU_R31_9(flags)			AM33XX_PIN_LCD_HSYNC(MUX_MODE6, flags)
++#define AM33XX_LCD_HSYNC_GPIO2_23(flags)				AM33XX_PIN_LCD_HSYNC(MUX_MODE7, flags)
++
++#define AM33XX_LCD_PCLK(flags)						AM33XX_PIN_LCD_PCLK(MUX_MODE0, flags)
++#define AM33XX_LCD_PCLK_GPMC_A10(flags)					AM33XX_PIN_LCD_PCLK(MUX_MODE1, flags)
++#define AM33XX_LCD_PCLK_PR1_MII0_CRS(flags)				AM33XX_PIN_LCD_PCLK(MUX_MODE2, flags)
++#define AM33XX_LCD_PCLK_PR1_EDIO_DATA_IN4(flags)			AM33XX_PIN_LCD_PCLK(MUX_MODE3, flags)
++#define AM33XX_LCD_PCLK_PR1_EDIO_DATA_OUT4(flags)			AM33XX_PIN_LCD_PCLK(MUX_MODE4, flags)
++#define AM33XX_LCD_PCLK_PR1_PRU1_PRU_R30_10(flags)			AM33XX_PIN_LCD_PCLK(MUX_MODE5, flags)
++#define AM33XX_LCD_PCLK_PR1_PRU1_PRU_R31_10(flags)			AM33XX_PIN_LCD_PCLK(MUX_MODE6, flags)
++#define AM33XX_LCD_PCLK_GPIO2_24(flags)					AM33XX_PIN_LCD_PCLK(MUX_MODE7, flags)
++
++#define AM33XXLCD_VSYNC(flags)						AM33XX_PIN_LCD_VSYNC(MUX_MODE0, flags)
++#define AM33XX_LCD_VSYNC_GPMC_A8(flags)					AM33XX_PIN_LCD_VSYNC(MUX_MODE1, flags)
++#define AM33XX_LCD_VSYNC_GPMC_A1(flags)					AM33XX_PIN_LCD_VSYNC(MUX_MODE2, flags)
++#define AM33XX_LCD_VSYNC_PR1_EDIO_DATA_IN2(flags)			AM33XX_PIN_LCD_VSYNC(MUX_MODE3, flags)
++#define AM33XX_LCD_VSYNC_PR1_EDIO_DATA_OUT2(flags)			AM33XX_PIN_LCD_VSYNC(MUX_MODE4, flags)
++#define AM33XX_LCD_VSYNC_PR1_PRU1_PRU_R30_8(flags)			AM33XX_PIN_LCD_VSYNC(MUX_MODE5, flags)
++#define AM33XX_LCD_VSYNC_PR1_PRU1_PRU_R31_8(flags)			AM33XX_PIN_LCD_VSYNC(MUX_MODE6, flags)
++#define AM33XX_LCD_VSYNC_GPIO2_22(flags)				AM33XX_PIN_LCD_VSYNC(MUX_MODE7, flags)
++
++#define AM33XX_MCASP0_FSX(flags)					AM33XX_PIN_MCASP0_FSX(MUX_MODE0, flags)
++#define AM33XX_MCASP0_FSX_EHRPWM0B(flags)				AM33XX_PIN_MCASP0_FSX(MUX_MODE1, flags)
++#define AM33XX_MCASP0_FSX_SPI1_D0(flags)				AM33XX_PIN_MCASP0_FSX(MUX_MODE3, flags)
++#define AM33XX_MCASP0_FSX_MMC1_SDCD(flags)				AM33XX_PIN_MCASP0_FSX(MUX_MODE4, flags)
++#define AM33XX_MCASP0_FSX_PR1_PRU0_PRU_R30_1(flags)			AM33XX_PIN_MCASP0_FSX(MUX_MODE5, flags)
++#define AM33XX_MCASP0_FSX_PR1_PRU0_PRU_R31_1(flags)			AM33XX_PIN_MCASP0_FSX(MUX_MODE6, flags)
++#define AM33XX_MCASP0_FSX_GPIO3_15(flags)				AM33XX_PIN_MCASP0_FSX(MUX_MODE7, flags)
++
++#define AM33XX_MCASP0_ACLKR(flags)					AM33XX_PIN_MCASP0_ACLKR(MUX_MODE0, flags)
++#define AM33XX_MCASP0_ACLKR_EQEP0A_IN(flags)				AM33XX_PIN_MCASP0_ACLKR(MUX_MODE1, flags)
++#define AM33XX_MCASP0_ACLKR_MCASP0_AXR2(flags)				AM33XX_PIN_MCASP0_ACLKR(MUX_MODE2, flags)
++#define AM33XX_MCASP0_ACLKR_MCASP1_ACLKX(flags)				AM33XX_PIN_MCASP0_ACLKR(MUX_MODE3, flags)
++#define AM33XX_MCASP0_ACLKR_MMC0_SDWP(flags)				AM33XX_PIN_MCASP0_ACLKR(MUX_MODE4, flags)
++#define AM33XX_MCASP0_ACLKR_PR1_PRU0_PRU_R30_4(flags)			AM33XX_PIN_MCASP0_ACLKR(MUX_MODE5, flags)
++#define AM33XX_MCASP0_ACLKR_PR1_PRU0_PRU_R31_4(flags)			AM33XX_PIN_MCASP0_ACLKR(MUX_MODE6, flags)
++#define AM33XX_MCASP0_ACLKR_GPIO3_18(flags)				AM33XX_PIN_MCASP0_ACLKR(MUX_MODE7, flags)
++
++#define AM33XXMCASP0_AHCLKR(flags)					AM33XX_PIN_MCASP0_AHCLKR(MUX_MODE0, flags)
++#define AM33XXMCASP0_AHCLKR_EHRPWM0_SYNCI(flags)			AM33XX_PIN_MCASP0_AHCLKR(MUX_MODE1, flags)
++#define AM33XX_MCASP0_AHCLKR_MCASP0_AXR2(flags)				AM33XX_PIN_MCASP0_AHCLKR(MUX_MODE2, flags)
++#define AM33XX_MCASP0_AHCLKR_SPI1_CS0(flags)				AM33XX_PIN_MCASP0_AHCLKR(MUX_MODE3, flags)
++#define AM33XX_MCASP0_AHCLKR_ECAP2_IN_PWM2_OUT(flags)			AM33XX_PIN_MCASP0_AHCLKR(MUX_MODE4, flags)
++#define AM33XX_MCASP0_AHCLKR_PR1_PRU0_PRU_R30_3(flags)			AM33XX_PIN_MCASP0_AHCLKR(MUX_MODE5, flags)
++#define AM33XX_MCASP0_AHCLKR_PR1_PRU0_PRU_R31_3(flags)			AM33XX_PIN_MCASP0_AHCLKR(MUX_MODE6, flags)
++#define AM33XX_MCASP0_AHCLKR_GPIO3_17(flags)				AM33XX_PIN_MCASP0_AHCLKR(MUX_MODE7, flags)
++
++#define AM33XX_MCASP0_AHCLKX(flags)					AM33XX_PIN_MCASP0_AHCLKX(MUX_MODE0, flags)
++#define AM33XX_MCASP0_AHCLKX_EQEP0_STROBE(flags)			AM33XX_PIN_MCASP0_AHCLKX(MUX_MODE1, flags)
++#define AM33XX_MCASP0_AHCLKX_MCASP0_AXR3(flags)				AM33XX_PIN_MCASP0_AHCLKX(MUX_MODE2, flags)
++#define AM33XX_MCASP0_AHCLKX_MCASP1_AXR1(flags)				AM33XX_PIN_MCASP0_AHCLKX(MUX_MODE3, flags)
++#define AM33XX_MCASP0_AHCLKX_EMU4(flags)				AM33XX_PIN_MCASP0_AHCLKX(MUX_MODE4, flags)
++#define AM33XX_MCASP0_AHCLKX_PR1_PRU0_PRU_R30_7(flags)			AM33XX_PIN_MCASP0_AHCLKX(MUX_MODE5, flags)
++#define AM33XX_MCASP0_AHCLKX_PR1_PRU0_PRU_R31_7(flags)			AM33XX_PIN_MCASP0_AHCLKX(MUX_MODE6, flags)
++#define AM33XX_MCASP0_AHCLKX_GPIO3_21(flags)				AM33XX_PIN_MCASP0_AHCLKX(MUX_MODE7, flags)
++
++#define AM33XX_MCASP0_ACLKX(flags)					AM33XX_PIN_MCASP0_ACLKX(MUX_MODE0, flags)
++#define AM33XX_MCASP0_ACLKX_EHRPWM0A(flags)				AM33XX_PIN_MCASP0_ACLKX(MUX_MODE1, flags)
++#define AM33XX_MCASP0_ACLKX_SPI1_SCLK(flags)				AM33XX_PIN_MCASP0_ACLKX(MUX_MODE3, flags)
++#define AM33XX_MCASP0_ACLKX_MMC0_SDCD(flags)				AM33XX_PIN_MCASP0_ACLKX(MUX_MODE4, flags)
++#define AM33XX_MCASP0_ACLKX_PR1_PRU0_PRU_R30_0(flags)			AM33XX_PIN_MCASP0_ACLKX(MUX_MODE5, flags)
++#define AM33XX_MCASP0_ACLKX_PR1_PRU0_PRU_R31_0(flags)			AM33XX_PIN_MCASP0_ACLKX(MUX_MODE6, flags)
++#define AM33XX_MCASP0_ACLKX_GPIO3_14(flags)				AM33XX_PIN_MCASP0_ACLKX(MUX_MODE7, flags)
++
++#define AM33XX_MCASP0_FSR(flags)					AM33XX_PIN_MCASP0_FSR(MUX_MODE0, flags)
++#define AM33XX_MCASP0_FSR_EQEP0B_IN(flags)				AM33XX_PIN_MCASP0_FSR(MUX_MODE1, flags)
++#define AM33XX_MCASP0_FSR_MCASP0_AXR3(flags)				AM33XX_PIN_MCASP0_FSR(MUX_MODE2, flags)
++#define AM33XX_MCASP0_FSR_MCASP1_FSX(flags)				AM33XX_PIN_MCASP0_FSR(MUX_MODE3, flags)
++#define AM33XX_MCASP0_FSR_EMU2(flags)					AM33XX_PIN_MCASP0_FSR(MUX_MODE4, flags)
++#define AM33XX_MCASP0_FSR_PR1_PRU0_PRU_R30_5(flags)			AM33XX_PIN_MCASP0_FSR(MUX_MODE5, flags)
++#define AM33XX_MCASP0_FSR_PR1_PRU0_PRU_R31_5(flags)			AM33XX_PIN_MCASP0_FSR(MUX_MODE6, flags)
++#define AM33XX_MCASP0_FSR_GPIO3_19(flags)				AM33XX_PIN_MCASP0_FSR(MUX_MODE7, flags)
++
++#define AM33XX_MCASP0_AXR0(flags)					AM33XX_PIN_MCASP0_AXR0(MUX_MODE0, flags)
++#define AM33XX_MCASP0_AXR0_EHRPWM0_TRIPZONE_INPUT(flags)		AM33XX_PIN_MCASP0_AXR0(MUX_MODE1, flags)
++#define AM33XX_MCASP0_AXR0_SPI1_D1(flags)				AM33XX_PIN_MCASP0_AXR0(MUX_MODE3, flags)
++#define AM33XX_MCASP0_AXR0_MMC2_SDCD(flags)				AM33XX_PIN_MCASP0_AXR0(MUX_MODE4, flags)
++#define AM33XX_MCASP0_AXR0_PR1_PRU0_PRU_R30_2(flags)			AM33XX_PIN_MCASP0_AXR0(MUX_MODE5, flags)
++#define AM33XX_MCASP0_AXR0_PR1_PRU0_PRU_R31_2(flags)			AM33XX_PIN_MCASP0_AXR0(MUX_MODE6, flags)
++#define AM33XX_MCASP0_AXR0_GPIO3_16(flags)				AM33XX_PIN_MCASP0_AXR0(MUX_MODE7, flags)
++
++#define AM33XX_MCASP0_AXR1(flags)					AM33XX_PIN_MCASP0_AXR1(MUX_MODE0, flags)
++#define AM33XX_MCASP0_AXR1_EQEP0_INDEX(flags)				AM33XX_PIN_MCASP0_AXR1(MUX_MODE1, flags)
++#define AM33XX_MCASP0_AXR1_MCASP1_AXR0(flags)				AM33XX_PIN_MCASP0_AXR1(MUX_MODE3, flags)
++#define AM33XX_MCASP0_AXR1_EMU3(flags)					AM33XX_PIN_MCASP0_AXR1(MUX_MODE4, flags)
++#define AM33XX_MCASP0_AXR1_PR1_PRU0_PRU_R30_6(flags)			AM33XX_PIN_MCASP0_AXR1(MUX_MODE5, flags)
++#define AM33XX_MCASP0_AXR1_PR1_PRU0_PRU_R31_6(flags)			AM33XX_PIN_MCASP0_AXR1(MUX_MODE6, flags)
++#define AM33XX_MCASP0_AXR1_GPIO3_20(flags)				AM33XX_PIN_MCASP0_AXR1(MUX_MODE7, flags)
++
++#define AM33XX_MDC_MDIO_CLK(flags)					AM33XX_PIN_MDC(MUX_MODE0, flags)
++#define AM33XX_MDC_TIMER5(flags)					AM33XX_PIN_MDC(MUX_MODE1, flags)
++#define AM33XX_MDC_UART5_TXD(flags)					AM33XX_PIN_MDC(MUX_MODE2, flags)
++#define AM33XX_MDC_UART3_RTSN(flags)					AM33XX_PIN_MDC(MUX_MODE3, flags)
++#define AM33XX_MDC_MMC0_SDWP(flags)					AM33XX_PIN_MDC(MUX_MODE4, flags)
++#define AM33XX_MDC_MMC1_CLK(flags)					AM33XX_PIN_MDC(MUX_MODE5, flags)
++#define AM33XX_MDC_MMC2_CLK(flags)					AM33XX_PIN_MDC(MUX_MODE6, flags)
++#define AM33XX_MDC_GPIO0_1(flags)					AM33XX_PIN_MDC(MUX_MODE7, flags)
++
++#define AM33XX_MDIO_DATA(flags)						AM33XX_PIN_MDIO(MUX_MODE0, flags)
++#define AM33XX_MDIO_TIMER6(flags)					AM33XX_PIN_MDIO(MUX_MODE1, flags)
++#define AM33XX_MDIO_UART5_RXD(flags)					AM33XX_PIN_MDIO(MUX_MODE2, flags)
++#define AM33XX_MDIO_UART3_CTSN(flags)					AM33XX_PIN_MDIO(MUX_MODE3, flags)
++#define AM33XX_MDIO_MMC0_SDCD(flags)					AM33XX_PIN_MDIO(MUX_MODE4, flags)
++#define AM33XX_MDIO_MMC1_CMD(flags)					AM33XX_PIN_MDIO(MUX_MODE5, flags)
++#define AM33XX_MDIO_MMC2_CMD(flags)					AM33XX_PIN_MDIO(MUX_MODE6, flags)
++#define AM33XX_MDIO_GPIO0_0(flags)					AM33XX_PIN_MDIO(MUX_MODE7, flags)
++
++#define AM33XX_MII1_RX_DV_GMII1_RXDV(flags)				AM33XX_PIN_MII1_RX_DV(MUX_MODE0, flags)
++#define AM33XX_MII1_RX_DV_LCD_MEMORY_CLK(flags)				AM33XX_PIN_MII1_RX_DV(MUX_MODE1, flags)
++#define AM33XX_MII1_RX_DV_RGMII1_RCTL(flags)				AM33XX_PIN_MII1_RX_DV(MUX_MODE2, flags)
++#define AM33XX_MII1_RX_DV_UART5_TXD(flags)				AM33XX_PIN_MII1_RX_DV(MUX_MODE3, flags)
++#define AM33XX_MII1_RX_DV_MCASP1_ACLKX(flags)				AM33XX_PIN_MII1_RX_DV(MUX_MODE4, flags)
++#define AM33XX_MII1_RX_DV_MMC2_DAT0(flags)				AM33XX_PIN_MII1_RX_DV(MUX_MODE5, flags)
++#define AM33XX_MII1_RX_DV_MCASP0_ACLKR(flags)				AM33XX_PIN_MII1_RX_DV(MUX_MODE6, flags)
++#define AM33XX_MII1_RX_DV_GPIO3_4(flags)				AM33XX_PIN_MII1_RX_DV(MUX_MODE7, flags)
++
++#define AM33XX_MII1_TX_EN_GMII1_TXEN(flags)				AM33XX_PIN_MII1_TX_EN(MUX_MODE0, flags)
++#define AM33XX_MII1_TX_EN_RMII1_TXEN(flags)				AM33XX_PIN_MII1_TX_EN(MUX_MODE1, flags)
++#define AM33XX_MII1_TX_EN_RGMII1_TCTL(flags)				AM33XX_PIN_MII1_TX_EN(MUX_MODE2, flags)
++#define AM33XX_MII1_TX_EN_TIMER4(flags)					AM33XX_PIN_MII1_TX_EN(MUX_MODE3, flags)
++#define AM33XX_MII1_TX_EN_MCASP1_AXR0(flags)				AM33XX_PIN_MII1_TX_EN(MUX_MODE4, flags)
++#define AM33XX_MII1_TX_EN_EQEP0_INDEX(flags)				AM33XX_PIN_MII1_TX_EN(MUX_MODE5, flags)
++#define AM33XX_MII1_TX_EN_MMC2_CMD(flags)				AM33XX_PIN_MII1_TX_EN(MUX_MODE6, flags)
++#define AM33XX_MII1_TX_EN_GPIO3_3(flags)				AM33XX_PIN_MII1_TX_EN(MUX_MODE7, flags)
++
++#define AM33XX_MII1_RX_ER_GMII1_RXERR(flags)				AM33XX_PIN_MII1_RX_ER(MUX_MODE0, flags)
++#define AM33XX_MII1_RX_ER_RMII1_RXERR(flags)				AM33XX_PIN_MII1_RX_ER(MUX_MODE1, flags)
++#define AM33XX_MII1_RX_ER_SPI1_D1(flags)				AM33XX_PIN_MII1_RX_ER(MUX_MODE2, flags)
++#define AM33XX_MII1_RX_ER_I2C1_SCL(flags)				AM33XX_PIN_MII1_RX_ER(MUX_MODE3, flags)
++#define AM33XX_MII1_RX_ER_MCASP1_FSX(flags)				AM33XX_PIN_MII1_RX_ER(MUX_MODE4, flags)
++#define AM33XX_MII1_RX_ER_UART5_RTSN(flags)				AM33XX_PIN_MII1_RX_ER(MUX_MODE5, flags)
++#define AM33XX_MII1_RX_ER_UART2_TXD(flags)				AM33XX_PIN_MII1_RX_ER(MUX_MODE6, flags)
++#define AM33XX_MII1_RX_ER_GPIO3_2(flags)				AM33XX_PIN_MII1_RX_ER(MUX_MODE7, flags)
++
++#define AM33XX_MII1_RX_CLK_GMII1_RXCLK(flags)				AM33XX_PIN_MII1_RX_CLK(MUX_MODE0, flags)
++#define AM33XX_MII1_RX_CLK_UART2_TXD(flags)				AM33XX_PIN_MII1_RX_CLK(MUX_MODE1, flags)
++#define AM33XX_MII1_RX_CLK_RGMII1_RCLK(flags)				AM33XX_PIN_MII1_RX_CLK(MUX_MODE2, flags)
++#define AM33XX_MII1_RX_CLK_MMC0_DAT6(flags)				AM33XX_PIN_MII1_RX_CLK(MUX_MODE3, flags)
++#define AM33XX_MII1_RX_CLK_MMC1_DAT1(flags)				AM33XX_PIN_MII1_RX_CLK(MUX_MODE4, flags)
++#define AM33XX_MII1_RX_CLK_UART1_DSRN(flags)				AM33XX_PIN_MII1_RX_CLK(MUX_MODE5, flags)
++#define AM33XX_MII1_RX_CLK_MCASP0_FSX(flags)				AM33XX_PIN_MII1_RX_CLK(MUX_MODE6, flags)
++#define AM33XX_MII1_RX_CLK_GPIO3_10(flags)				AM33XX_PIN_MII1_RX_CLK(MUX_MODE7, flags)
++
++#define AM33XX_MII1_TX_CLK_GMII1_TXCLK(flags)				AM33XX_PIN_MII1_TX_CLK(MUX_MODE0, flags)
++#define AM33XX_MII1_TX_CLK_UART2_RXD(flags)				AM33XX_PIN_MII1_TX_CLK(MUX_MODE1, flags)
++#define AM33XX_MII1_TX_CLK_RGMII1_TCLK(flags)				AM33XX_PIN_MII1_TX_CLK(MUX_MODE2, flags)
++#define AM33XX_MII1_TX_CLK_MMC0_DAT7(flags)				AM33XX_PIN_MII1_TX_CLK(MUX_MODE3, flags)
++#define AM33XX_MII1_TX_CLK_MMC1_DAT0(flags)				AM33XX_PIN_MII1_TX_CLK(MUX_MODE4, flags)
++#define AM33XX_MII1_TX_CLK_UART1_DCDN(flags)				AM33XX_PIN_MII1_TX_CLK(MUX_MODE5, flags)
++#define AM33XX_MII1_TX_CLK_MCASP0_ACLKX(flags)				AM33XX_PIN_MII1_TX_CLK(MUX_MODE6, flags)
++#define AM33XX_MII1_TX_CLK_GPIO3_9(flags)				AM33XX_PIN_MII1_TX_CLK(MUX_MODE7, flags)
++
++#define AM33XX_MII1_COL_GMII1_COL(flags)				AM33XX_PIN_MII1_COL(MUX_MODE0, flags)
++#define AM33XX_MII1_COL_RMII2_REFCLK(flags)				AM33XX_PIN_MII1_COL(MUX_MODE1, flags)
++#define AM33XX_MII1_COL_SPI1_SCLK(flags)				AM33XX_PIN_MII1_COL(MUX_MODE2, flags)
++#define AM33XX_MII1_COL_UART5_RXD(flags)				AM33XX_PIN_MII1_COL(MUX_MODE3, flags)
++#define AM33XX_MII1_COL_MCASP1_AXR2(flags)				AM33XX_PIN_MII1_COL(MUX_MODE4, flags)
++#define AM33XX_MII1_COL_MMC2_DAT3(flags)				AM33XX_PIN_MII1_COL(MUX_MODE5, flags)
++#define AM33XX_MII1_COL_MCASP0_AXR2(flags)				AM33XX_PIN_MII1_COL(MUX_MODE6, flags)
++#define AM33XX_MII1_COL_GPIO3_0(flags)					AM33XX_PIN_MII1_COL(MUX_MODE7, flags)
++
++#define AM33XX_MII1_CRS_GMII1_CRS(flags)				AM33XX_PIN_MII1_CRS(MUX_MODE0, flags)
++#define AM33XX_MII1_CRS_RMII1_CRS_DV(flags)				AM33XX_PIN_MII1_CRS(MUX_MODE1, flags)
++#define AM33XX_MII1_CRS_SPI1_D0(flags)					AM33XX_PIN_MII1_CRS(MUX_MODE2, flags)
++#define AM33XX_MII1_CRS_I2C1_SDA(flags)					AM33XX_PIN_MII1_CRS(MUX_MODE3, flags)
++#define AM33XX_MII1_CRS_MCASP1_ACLKX(flags)				AM33XX_PIN_MII1_CRS(MUX_MODE4, flags)
++#define AM33XX_MII1_CRS_UART5_CTSN(flags)				AM33XX_PIN_MII1_CRS(MUX_MODE5, flags)
++#define AM33XX_MII1_CRS_UART2_RXD(flags)				AM33XX_PIN_MII1_CRS(MUX_MODE6, flags)
++#define AM33XX_MII1_CRS_GPIO3_1(flags)					AM33XX_PIN_MII1_CRS(MUX_MODE7, flags)
++
++#define AM33XX_MII1_RXD0_GMII1_RXD0(flags)				AM33XX_PIN_MII1_RXD0(MUX_MODE0, flags)
++#define AM33XX_MII1_RXD0_RMII1_RXD0(flags)				AM33XX_PIN_MII1_RXD0(MUX_MODE1, flags)
++#define AM33XX_MII1_RXD0_RGMII1_RD0(flags)				AM33XX_PIN_MII1_RXD0(MUX_MODE2, flags)
++#define AM33XX_MII1_RXD0_MCASP1_AHCLKX(flags)				AM33XX_PIN_MII1_RXD0(MUX_MODE3, flags)
++#define AM33XX_MII1_RXD0_MCASP1_AHCLKR(flags)				AM33XX_PIN_MII1_RXD0(MUX_MODE4, flags)
++#define AM33XX_MII1_RXD0_MCASP1_ACLKR(flags)				AM33XX_PIN_MII1_RXD0(MUX_MODE5, flags)
++#define AM33XX_MII1_RXD0_MCASP0_AXR3(flags)				AM33XX_PIN_MII1_RXD0(MUX_MODE6, flags)
++#define AM33XX_MII1_RXD0_GPIO2_21(flags)				AM33XX_PIN_MII1_RXD0(MUX_MODE7, flags)
++
++#define AM33XX_MII1_RXD1_GMII1_RXD1(flags)				AM33XX_PIN_MII1_RXD1(MUX_MODE0, flags)
++#define AM33XX_MII1_RXD1_RMII1_RXD1(flags)				AM33XX_PIN_MII1_RXD1(MUX_MODE1, flags)
++#define AM33XX_MII1_RXD1_RGMII1_RD1(flags)				AM33XX_PIN_MII1_RXD1(MUX_MODE2, flags)
++#define AM33XX_MII1_RXD1_MCASP1_AXR3(flags)				AM33XX_PIN_MII1_RXD1(MUX_MODE3, flags)
++#define AM33XX_MII1_RXD1_MCASP1_FSR(flags)				AM33XX_PIN_MII1_RXD1(MUX_MODE4, flags)
++#define AM33XX_MII1_RXD1_EQEP0_STROBE(flags)				AM33XX_PIN_MII1_RXD1(MUX_MODE5, flags)
++#define AM33XX_MII1_RXD1_MMC2_CLK(flags)				AM33XX_PIN_MII1_RXD1(MUX_MODE6, flags)
++#define AM33XX_MII1_RXD1_GPIO2_20(flags)				AM33XX_PIN_MII1_RXD1(MUX_MODE7, flags)
++
++#define AM33XX_MII1_RXD2_GMII1_RXD2(flags)				AM33XX_PIN_MII1_RXD2(MUX_MODE0, flags)
++#define AM33XX_MII1_RXD2_UART3_TXD(flags)				AM33XX_PIN_MII1_RXD2(MUX_MODE1, flags)
++#define AM33XX_MII1_RXD2_RGMII1_RD2(flags)				AM33XX_PIN_MII1_RXD2(MUX_MODE2, flags)
++#define AM33XX_MII1_RXD2_MMC0_DAT4(flags)				AM33XX_PIN_MII1_RXD2(MUX_MODE3, flags)
++#define AM33XX_MII1_RXD2_MMC1_DAT3(flags)				AM33XX_PIN_MII1_RXD2(MUX_MODE4, flags)
++#define AM33XX_MII1_RXD2_UART1_RIN(flags)				AM33XX_PIN_MII1_RXD2(MUX_MODE5, flags)
++#define AM33XX_MII1_RXD2_MCASP0_AXR1(flags)				AM33XX_PIN_MII1_RXD2(MUX_MODE6, flags)
++#define AM33XX_MII1_RXD2_GPIO2_19(flags)				AM33XX_PIN_MII1_RXD2(MUX_MODE7, flags)
++
++#define AM33XX_MII1_RXD3_GMII1_RXD3(flags)				AM33XX_PIN_MII1_RXD3(MUX_MODE0, flags)
++#define AM33XX_MII1_RXD3_UART3_RXD(flags)				AM33XX_PIN_MII1_RXD3(MUX_MODE1, flags)
++#define AM33XX_MII1_RXD3_RGMII1_RD3(flags)				AM33XX_PIN_MII1_RXD3(MUX_MODE2, flags)
++#define AM33XX_MII1_RXD3_MMC0_DAT5(flags)				AM33XX_PIN_MII1_RXD3(MUX_MODE3, flags)
++#define AM33XX_MII1_RXD3_MMC1_DAT2(flags)				AM33XX_PIN_MII1_RXD3(MUX_MODE4, flags)
++#define AM33XX_MII1_RXD3_UART1_DTRN(flags)				AM33XX_PIN_MII1_RXD3(MUX_MODE5, flags)
++#define AM33XX_MII1_RXD3_MCASP0_AXR0(flags)				AM33XX_PIN_MII1_RXD3(MUX_MODE6, flags)
++#define AM33XX_MII1_RXD3_GPIO2_18(flags)				AM33XX_PIN_MII1_RXD3(MUX_MODE7, flags)
++
++#define AM33XX_MII1_TXD0_GMII1_TXD0(flags)				AM33XX_PIN_MII1_TXD0(MUX_MODE0, flags)
++#define AM33XX_MII1_TXD0_RMII1_TXD0(flags)				AM33XX_PIN_MII1_TXD0(MUX_MODE1, flags)
++#define AM33XX_MII1_TXD0_RGMII1_TD0(flags)				AM33XX_PIN_MII1_TXD0(MUX_MODE2, flags)
++#define AM33XX_MII1_TXD0_MCASP1_AXR2(flags)				AM33XX_PIN_MII1_TXD0(MUX_MODE3, flags)
++#define AM33XX_MII1_TXD0_MCASP1_ACLKR(flags)				AM33XX_PIN_MII1_TXD0(MUX_MODE4, flags)
++#define AM33XX_MII1_TXD0_EQEP0B_IN(flags)				AM33XX_PIN_MII1_TXD0(MUX_MODE5, flags)
++#define AM33XX_MII1_TXD0_MMC1_CLK(flags)				AM33XX_PIN_MII1_TXD0(MUX_MODE6, flags)
++#define AM33XX_MII1_TXD0_GPIO0_28(flags)				AM33XX_PIN_MII1_TXD0(MUX_MODE7, flags)
++
++#define AM33XX_MII1_TXD1_GMII1_TXD1(flags)				AM33XX_PIN_MII1_TXD1(MUX_MODE0, flags)
++#define AM33XX_MII1_TXD1_RMII1_TXD1(flags)				AM33XX_PIN_MII1_TXD1(MUX_MODE1, flags)
++#define AM33XX_MII1_TXD1_RGMII1_TD1(flags)				AM33XX_PIN_MII1_TXD1(MUX_MODE2, flags)
++#define AM33XX_MII1_TXD1_MCASP1_FSR(flags)				AM33XX_PIN_MII1_TXD1(MUX_MODE3, flags)
++#define AM33XX_MII1_TXD1_MCASP1_AXR1(flags)				AM33XX_PIN_MII1_TXD1(MUX_MODE4, flags)
++#define AM33XX_MII1_TXD1_EQEP0A_IN(flags)				AM33XX_PIN_MII1_TXD1(MUX_MODE5, flags)
++#define AM33XX_MII1_TXD1_MMC1_CMD(flags)				AM33XX_PIN_MII1_TXD1(MUX_MODE6, flags)
++#define AM33XX_MII1_TXD1_GPIO0_21(flags)				AM33XX_PIN_MII1_TXD1(MUX_MODE7, flags)
++
++#define AM33XX_MII1_TXD2_GMII1_TXD2(flags)				AM33XX_PIN_MII1_TXD2(MUX_MODE0, flags)
++#define AM33XX_MII1_TXD2_DCAN0_RX(flags)				AM33XX_PIN_MII1_TXD2(MUX_MODE1, flags)
++#define AM33XX_MII1_TXD2_RGMII1_TD2(flags)				AM33XX_PIN_MII1_TXD2(MUX_MODE2, flags)
++#define AM33XX_MII1_TXD2_UART4_TXD(flags)				AM33XX_PIN_MII1_TXD2(MUX_MODE3, flags)
++#define AM33XX_MII1_TXD2_MCASP1_AXR0(flags)				AM33XX_PIN_MII1_TXD2(MUX_MODE4, flags)
++#define AM33XX_MII1_TXD2_MMC2_DAT2(flags)				AM33XX_PIN_MII1_TXD2(MUX_MODE5, flags)
++#define AM33XX_MII1_TXD2_MCASP0_AHCLKX(flags)				AM33XX_PIN_MII1_TXD2(MUX_MODE6, flags)
++#define AM33XX_MII1_TXD2_GPIO0_17(flags)				AM33XX_PIN_MII1_TXD2(MUX_MODE7, flags)
++
++#define AM33XX_MII1_TXD3_GMII1_TXD3(flags)				AM33XX_PIN_MII1_TXD3(MUX_MODE0, flags)
++#define AM33XX_MII1_TXD3_DCAN0_TX(flags)				AM33XX_PIN_MII1_TXD3(MUX_MODE1, flags)
++#define AM33XX_MII1_TXD3_RGMII1_TD3(flags)				AM33XX_PIN_MII1_TXD3(MUX_MODE2, flags)
++#define AM33XX_MII1_TXD3_UART4_RXD(flags)				AM33XX_PIN_MII1_TXD3(MUX_MODE3, flags)
++#define AM33XX_MII1_TXD3_MCASP1_FSX(flags)				AM33XX_PIN_MII1_TXD3(MUX_MODE4, flags)
++#define AM33XX_MII1_TXD3_MMC2_DAT1(flags)				AM33XX_PIN_MII1_TXD3(MUX_MODE5, flags)
++#define AM33XX_MII1_TXD3_MCASP0_FSR(flags)				AM33XX_PIN_MII1_TXD3(MUX_MODE6, flags)
++#define AM33XX_MII1_TXD3_GPIO0_16(flags)				AM33XX_PIN_MII1_TXD3(MUX_MODE7, flags)
++
++#define AM33XX_MMC0_CMD(flags)						AM33XX_PIN_MMC0_CMD(MUX_MODE0, flags)
++#define AM33XX_MMC0_CMD_GPMC_A25(flags)					AM33XX_PIN_MMC0_CMD(MUX_MODE1, flags)
++#define AM33XX_MMC0_CMD_UART3_RTSN(flags)				AM33XX_PIN_MMC0_CMD(MUX_MODE2, flags)
++#define AM33XX_MMC0_CMD_UART2_TXD(flags)				AM33XX_PIN_MMC0_CMD(MUX_MODE3, flags)
++#define AM33XX_MMC0_CMD_DCAN1_RX(flags)					AM33XX_PIN_MMC0_CMD(MUX_MODE4, flags)
++#define AM33XX_MMC0_CMD_PR1_PRU0_PRU_R30_13(flags)			AM33XX_PIN_MMC0_CMD(MUX_MODE5, flags)
++#define AM33XX_MMC0_CMD_PR1_PRU0_PRU_R31_13(flags)			AM33XX_PIN_MMC0_CMD(MUX_MODE6, flags)
++#define AM33XX_MMC0_CMD_GPIO2_31(flags)					AM33XX_PIN_MMC0_CMD(MUX_MODE7, flags)
++
++#define AM33XX_MMC0_CLK(flags)						AM33XX_PIN_MMC0_CLK(MUX_MODE0, flags)
++#define AM33XX_MMC0_CLK_GPMC_A24(flags)					AM33XX_PIN_MMC0_CLK(MUX_MODE1, flags)
++#define AM33XX_MMC0_CLK_UART3_CTSN(flags)				AM33XX_PIN_MMC0_CLK(MUX_MODE2, flags)
++#define AM33XX_MMC0_CLK_UART2_RXD(flags)				AM33XX_PIN_MMC0_CLK(MUX_MODE3, flags)
++#define AM33XX_MMC0_CLK_DCAN1_TX(flags)					AM33XX_PIN_MMC0_CLK(MUX_MODE4, flags)
++#define AM33XX_MMC0_CLK_PR1_PRU0_PRU_R30_12(flags)			AM33XX_PIN_MMC0_CLK(MUX_MODE5, flags)
++#define AM33XX_MMC0_CLK_PR1_PRU0_PRU_R31_12(flags)			AM33XX_PIN_MMC0_CLK(MUX_MODE6, flags)
++#define AM33XX_MMC0_CLK_GPIO2_30(flags)					AM33XX_PIN_MMC0_CLK(MUX_MODE7, flags)
++
++#define AM33XX_MMC0_DAT0(flags)						AM33XX_PIN_MMC0_DAT0(MUX_MODE0, flags)
++#define AM33XX_MMC0_DAT0_GPMC_A23(flags)				AM33XX_PIN_MMC0_DAT0(MUX_MODE1, flags)
++#define AM33XX_MMC0_DAT0_UART5_RTSN(flags)				AM33XX_PIN_MMC0_DAT0(MUX_MODE2, flags)
++#define AM33XX_MMC0_DAT0_UART3_TXD(flags)				AM33XX_PIN_MMC0_DAT0(MUX_MODE3, flags)
++#define AM33XX_MMC0_DAT0_UART1_RIN(flags)				AM33XX_PIN_MMC0_DAT0(MUX_MODE4, flags)
++#define AM33XX_MMC0_DAT0_PR1_PRU0_PRU_R30_11(flags)			AM33XX_PIN_MMC0_DAT0(MUX_MODE5, flags)
++#define AM33XX_MMC0_DAT0_PR1_PRU0_PRU_R31_11(flags)			AM33XX_PIN_MMC0_DAT0(MUX_MODE6, flags)
++#define AM33XX_MMC0_DAT0_GPIO2_29(flags)				AM33XX_PIN_MMC0_DAT0(MUX_MODE7, flags)
++
++#define AM33XX_MMC0_DAT1(flags)						AM33XX_PIN_MMC0_DAT1(MUX_MODE0, flags)
++#define AM33XX_MMC0_DAT1_GPMC_A22(flags)				AM33XX_PIN_MMC0_DAT1(MUX_MODE1, flags)
++#define AM33XX_MMC0_DAT1_UART5_CTSN(flags)				AM33XX_PIN_MMC0_DAT1(MUX_MODE2, flags)
++#define AM33XX_MMC0_DAT1_UART3_RXD(flags)				AM33XX_PIN_MMC0_DAT1(MUX_MODE3, flags)
++#define AM33XX_MMC0_DAT1_UART1_DTRN(flags)				AM33XX_PIN_MMC0_DAT1(MUX_MODE4, flags)
++#define AM33XX_MMC0_DAT1_PR1_PRU0_PRU_R30_10(flags)			AM33XX_PIN_MMC0_DAT1(MUX_MODE5, flags)
++#define AM33XX_MMC0_DAT1_PR1_PRU0_PRU_R31_10(flags)			AM33XX_PIN_MMC0_DAT1(MUX_MODE6, flags)
++#define AM33XX_MMC0_DAT1_GPIO2_28(flags)				AM33XX_PIN_MMC0_DAT1(MUX_MODE7, flags)
++
++#define AM33XX_MMC0_DAT2(flags)						AM33XX_PIN_MMC0_DAT2(MUX_MODE0, flags)
++#define AM33XX_MMC0_DAT2_GPMC_A21(flags)				AM33XX_PIN_MMC0_DAT2(MUX_MODE1, flags)
++#define AM33XX_MMC0_DAT2_UART4_RTSN(flags)				AM33XX_PIN_MMC0_DAT2(MUX_MODE2, flags)
++#define AM33XX_MMC0_DAT2_TIMER6(flags)					AM33XX_PIN_MMC0_DAT2(MUX_MODE3, flags)
++#define AM33XX_MMC0_DAT2_UART1_DSRN(flags)				AM33XX_PIN_MMC0_DAT2(MUX_MODE4, flags)
++#define AM33XX_MMC0_DAT2_PR1_PRU0_PRU_R30_9(flags)			AM33XX_PIN_MMC0_DAT2(MUX_MODE5, flags)
++#define AM33XX_MMC0_DAT2_PR1_PRU0_PRU_R31_9(flags)			AM33XX_PIN_MMC0_DAT2(MUX_MODE6, flags)
++#define AM33XX_MMC0_DAT2_GPIO2_27(flags)				AM33XX_PIN_MMC0_DAT2(MUX_MODE7, flags)
++
++#define AM33XX_MMC0_DAT3(flags)						AM33XX_PIN_MMC0_DAT3(MUX_MODE0, flags)
++#define AM33XX_MMC0_DAT3_GPMC_A20(flags)				AM33XX_PIN_MMC0_DAT3(MUX_MODE1, flags)
++#define AM33XX_MMC0_DAT3_UART4_CTSN(flags)				AM33XX_PIN_MMC0_DAT3(MUX_MODE2, flags)
++#define AM33XX_MMC0_DAT3_TIMER5(flags)					AM33XX_PIN_MMC0_DAT3(MUX_MODE3, flags)
++#define AM33XX_MMC0_DAT3_UART1_DCDN(flags)				AM33XX_PIN_MMC0_DAT3(MUX_MODE4, flags)
++#define AM33XX_MMC0_DAT3_PR1_PRU0_PRU_R30_8(flags)			AM33XX_PIN_MMC0_DAT3(MUX_MODE5, flags)
++#define AM33XX_MMC0_DAT3_PR1_PRU0_PRU_R31_8(flags)			AM33XX_PIN_MMC0_DAT3(MUX_MODE6, flags)
++#define AM33XX_MMC0_DAT3_GPIO2_26(flags)				AM33XX_PIN_MMC0_DAT3(MUX_MODE7, flags)
++
++#define AM33XX_RMII1_REF_CLK(flags)					AM33XX_PIN_RMII1_REF_CLK(MUX_MODE0, flags)
++#define AM33XX_RMII1_REF_CLK_XDMA_EVENT_INTR2(flags)			AM33XX_PIN_RMII1_REF_CLK(MUX_MODE1, flags)
++#define AM33XX_RMII1_REF_CLK_SPI1_CS0(flags)				AM33XX_PIN_RMII1_REF_CLK(MUX_MODE2, flags)
++#define AM33XX_RMII1_REF_CLK_UART5_TXD(flags)				AM33XX_PIN_RMII1_REF_CLK(MUX_MODE3, flags)
++#define AM33XX_RMII1_REF_CLK_MCASP1_AXR3(flags)				AM33XX_PIN_RMII1_REF_CLK(MUX_MODE4, flags)
++#define AM33XX_RMII1_REF_CLK_MMC0_POW(flags)				AM33XX_PIN_RMII1_REF_CLK(MUX_MODE5, flags)
++#define AM33XX_RMII1_REF_CLK_MCASP1_AHCLKX(flags)			AM33XX_PIN_RMII1_REF_CLK(MUX_MODE6, flags)
++#define AM33XX_RMII1_REF_CLK_GPIO0_29(flags)				AM33XX_PIN_RMII1_REF_CLK(MUX_MODE7, flags)
++
++#define AM33XX_SPI0_SCLK(flags)						AM33XX_PIN_SPI0_SCLK(MUX_MODE0, flags)
++#define AM33XX_SPI0_SCLK_UART2_RXD(flags)				AM33XX_PIN_SPI0_SCLK(MUX_MODE1, flags)
++#define AM33XX_SPI0_SCLK_I2C2_SDA(flags)				AM33XX_PIN_SPI0_SCLK(MUX_MODE2, flags)
++#define AM33XX_SPI0_SCLK_EHRPWM0A(flags)				AM33XX_PIN_SPI0_SCLK(MUX_MODE3, flags)
++#define AM33XX_SPI0_SCLK_PR1_UART0_CTS_N(flags)				AM33XX_PIN_SPI0_SCLK(MUX_MODE4, flags)
++#define AM33XX_SPI0_SCLK_PR1_EDIO_SOF(flags)				AM33XX_PIN_SPI0_SCLK(MUX_MODE5, flags)
++#define AM33XX_SPI0_SCLK_EMU2(flags)					AM33XX_PIN_SPI0_SCLK(MUX_MODE6, flags)
++#define AM33XX_SPI0_SCLK_GPIO0_2(flags)					AM33XX_PIN_SPI0_SCLK(MUX_MODE7, flags)
++
++#define AM33XX_SPI0_CS0(flags)						AM33XX_PIN_SPI0_CS0(MUX_MODE0, flags)
++#define AM33XX_SPI0_CS0_MMC2_SDWP(flags)				AM33XX_PIN_SPI0_CS0(MUX_MODE1, flags)
++#define AM33XX_SPI0_CS0_I2C1_SCL(flags)					AM33XX_PIN_SPI0_CS0(MUX_MODE2, flags)
++#define AM33XX_SPI0_CS0_EHRPWM0_SYNCI(flags)				AM33XX_PIN_SPI0_CS0(MUX_MODE3, flags)
++#define AM33XX_SPI0_CS0_PR1_UART0_TXD(flags)				AM33XX_PIN_SPI0_CS0(MUX_MODE4, flags)
++#define AM33XX_SPI0_CS0_PR1_EDIO_DATA_IN1(flags)			AM33XX_PIN_SPI0_CS0(MUX_MODE5, flags)
++#define AM33XX_SPI0_CS0_PR1_EDIO_DATA_OUT1(flags)			AM33XX_PIN_SPI0_CS0(MUX_MODE6, flags)
++#define AM33XX_SPI0_CS0_GPIO0_5(flags)					AM33XX_PIN_SPI0_CS0(MUX_MODE7, flags)
++
++#define AM33XX_SPI0_CS1(flags)						AM33XX_PIN_SPI0_CS1(MUX_MODE0, flags)
++#define AM33XX_SPI0_CS1_UART3_RXD(flags)				AM33XX_PIN_SPI0_CS1(MUX_MODE1, flags)
++#define AM33XX_SPI0_CS1_ECAP1_IN_PWM1_OUT(flags)			AM33XX_PIN_SPI0_CS1(MUX_MODE2, flags)
++#define AM33XX_SPI0_CS1_MMC0_POW(flags)					AM33XX_PIN_SPI0_CS1(MUX_MODE3, flags)
++#define AM33XX_SPI0_CS1_XDMA_EVENT_INTR2(flags)				AM33XX_PIN_SPI0_CS1(MUX_MODE4, flags)
++#define AM33XX_SPI0_CS1_MMC0_SDCD(flags)				AM33XX_PIN_SPI0_CS1(MUX_MODE5, flags)
++#define AM33XX_SPI0_CS1_EMU4(flags)					AM33XX_PIN_SPI0_CS1(MUX_MODE6, flags)
++#define AM33XX_SPI0_CS1_GPIO0_6(flags)					AM33XX_PIN_SPI0_CS1(MUX_MODE7, flags)
++
++#define AM33XX_SPI0_D0(flags)						AM33XX_PIN_SPI0_D0(MUX_MODE0, flags)
++#define AM33XX_SPI0_D0_UART2_TXD(flags)					AM33XX_PIN_SPI0_D0(MUX_MODE1, flags)
++#define AM33XX_SPI0_D0_I2C2_SCL(flags)					AM33XX_PIN_SPI0_D0(MUX_MODE2, flags)
++#define AM33XX_SPI0_D0_EHRPWM0B(flags)					AM33XX_PIN_SPI0_D0(MUX_MODE3, flags)
++#define AM33XX_SPI0_D0_PR1_UART0_RTS_N(flags)				AM33XX_PIN_SPI0_D0(MUX_MODE4, flags)
++#define AM33XX_SPI0_D0_PR1_EDIO_LATCH_IN(flags)				AM33XX_PIN_SPI0_D0(MUX_MODE5, flags)
++#define AM33XX_SPI0_D0_EMU3(flags)					AM33XX_PIN_SPI0_D0(MUX_MODE6, flags)
++#define AM33XX_SPI0_D0_GPIO0_3(flags)					AM33XX_PIN_SPI0_D0(MUX_MODE7, flags)
++
++#define AM33XX_SPI0_D1(flags)						AM33XX_PIN_SPI0_D1(MUX_MODE0, flags)
++#define AM33XX_SPI0_D1_MMC1_SDWP(flags)					AM33XX_PIN_SPI0_D1(MUX_MODE1, flags)
++#define AM33XX_SPI0_D1_I2C1_SDA(flags)					AM33XX_PIN_SPI0_D1(MUX_MODE2, flags)
++#define AM33XX_SPI0_D1_EHRPWM0_TRIPZONE_INPUT(flags)			AM33XX_PIN_SPI0_D1(MUX_MODE3, flags)
++#define AM33XX_SPI0_D1_PR1_UART0_RXD(flags)				AM33XX_PIN_SPI0_D1(MUX_MODE4, flags)
++#define AM33XX_SPI0_D1_PR1_EDIO_DATA_IN0(flags)				AM33XX_PIN_SPI0_D1(MUX_MODE5, flags)
++#define AM33XX_SPI0_D1_PR1_EDIO_DATA_OUT0(flags)			AM33XX_PIN_SPI0_D1(MUX_MODE6, flags)
++#define AM33XX_SPI0_D1_GPIO0_4(flags)					AM33XX_PIN_SPI0_D1(MUX_MODE7, flags)
++
++#define AM33XX_UART0_TXD(flags)						AM33XX_PIN_UART0_TXD(MUX_MODE0, flags)
++#define AM33XX_UART0_TXD_SPI1_CS1(flags)				AM33XX_PIN_UART0_TXD(MUX_MODE1, flags)
++#define AM33XX_UART0_TXD_DCAN0_RX(flags)				AM33XX_PIN_UART0_TXD(MUX_MODE2, flags)
++#define AM33XX_UART0_TXD_I2C2_SCL(flags)				AM33XX_PIN_UART0_TXD(MUX_MODE3, flags)
++#define AM33XX_UART0_TXD_ECAP1_IN_PWM1_OUT(flags)			AM33XX_PIN_UART0_TXD(MUX_MODE4, flags)
++#define AM33XX_UART0_TXD_PR1_PRU1_PRU_R30_15(flags)			AM33XX_PIN_UART0_TXD(MUX_MODE5, flags)
++#define AM33XX_UART0_TXD_PR1_PRU1_PRU_R31_15(flags)			AM33XX_PIN_UART0_TXD(MUX_MODE6, flags)
++#define AM33XX_UART0_TXD_GPIO1_11(flags)				AM33XX_PIN_UART0_TXD(MUX_MODE7, flags)
++
++#define AM33XX_UART0_CTSN(flags)					AM33XX_PIN_UART0_CTSN(MUX_MODE0, flags)
++#define AM33XX_UART0_CTSN_UART4_RXD(flags)				AM33XX_PIN_UART0_CTSN(MUX_MODE1, flags)
++#define AM33XX_UART0_CTSN_DCAN1_TX(flags)				AM33XX_PIN_UART0_CTSN(MUX_MODE2, flags)
++#define AM33XX_UART0_CTSN_I2C1_SDA(flags)				AM33XX_PIN_UART0_CTSN(MUX_MODE3, flags)
++#define AM33XX_UART0_CTSN_SPI1_D0(flags)				AM33XX_PIN_UART0_CTSN(MUX_MODE4, flags)
++#define AM33XX_UART0_CTSN_TIMER7(flags)					AM33XX_PIN_UART0_CTSN(MUX_MODE5, flags)
++#define AM33XX_UART0_CTSN_PR1_EDC_SYNC0_OUT(flags)			AM33XX_PIN_UART0_CTSN(MUX_MODE6, flags)
++#define AM33XX_UART0_CTSN_GPIO1_8(flags)				AM33XX_PIN_UART0_CTSN(MUX_MODE7, flags)
++
++#define AM33XX_UART0_RXD(flags)						AM33XX_PIN_UART0_RXD(MUX_MODE0, flags)
++#define AM33XX_UART0_RXD_SPI1_CS0(flags)				AM33XX_PIN_UART0_RXD(MUX_MODE1, flags)
++#define AM33XX_UART0_RXD_DCAN0_TX(flags)				AM33XX_PIN_UART0_RXD(MUX_MODE2, flags)
++#define AM33XX_UART0_RXD_I2C2_SDA(flags)				AM33XX_PIN_UART0_RXD(MUX_MODE3, flags)
++#define AM33XX_UART0_RXD_ECAP2_IN_PWM2_OUT(flags)			AM33XX_PIN_UART0_RXD(MUX_MODE4, flags)
++#define AM33XX_UART0_RXD_PR1_PRU1_PRU_R30_14(flags)			AM33XX_PIN_UART0_RXD(MUX_MODE5, flags)
++#define AM33XX_UART0_RXD_PR1_PRU1_PRU_R31_14(flags)			AM33XX_PIN_UART0_RXD(MUX_MODE6, flags)
++#define AM33XX_UART0_RXD_GPIO1_10(flags)				AM33XX_PIN_UART0_RXD(MUX_MODE7, flags)
++
++#define AM33XX_UART0_RTSN(flags)					AM33XX_PIN_UART0_RTSN(MUX_MODE0, flags)
++#define AM33XX_UART0_RTSN_UART4_TXD(flags)				AM33XX_PIN_UART0_RTSN(MUX_MODE1, flags)
++#define AM33XX_UART0_RTSN_DCAN1_RX(flags)				AM33XX_PIN_UART0_RTSN(MUX_MODE2, flags)
++#define AM33XX_UART0_RTSN_I2C1_SCL(flags)				AM33XX_PIN_UART0_RTSN(MUX_MODE3, flags)
++#define AM33XX_UART0_RTSN_SPI1_D1(flags)				AM33XX_PIN_UART0_RTSN(MUX_MODE4, flags)
++#define AM33XX_UART0_RTSN_SPI1_CS0(flags)				AM33XX_PIN_UART0_RTSN(MUX_MODE5, flags)
++#define AM33XX_UART0_RTSN_PR1_EDC_SYNC1_OUT(flags)			AM33XX_PIN_UART0_RTSN(MUX_MODE6, flags)
++#define AM33XX_UART0_RTSN_GPIO1_9(flags)				AM33XX_PIN_UART0_RTSN(MUX_MODE7, flags)
++
++#define AM33XX_UART1_TXD(flags)						AM33XX_PIN_UART1_TXD(MUX_MODE0, flags)
++#define AM33XX_UART1_TXD_MMC2_SDWP(flags)				AM33XX_PIN_UART1_TXD(MUX_MODE1, flags)
++#define AM33XX_UART1_TXD_DCAN1_RX(flags)				AM33XX_PIN_UART1_TXD(MUX_MODE2, flags)
++#define AM33XX_UART1_TXD_I2C1_SCL(flags)				AM33XX_PIN_UART1_TXD(MUX_MODE3, flags)
++#define AM33XX_UART1_TXD_PR1_UART0_TXD(flags)				AM33XX_PIN_UART1_TXD(MUX_MODE5, flags)
++#define AM33XX_UART1_TXD_PR1_PRU0_PRU_R31_16(flags)			AM33XX_PIN_UART1_TXD(MUX_MODE6, flags)
++#define AM33XX_UART1_TXD_GPIO0_15(flags)				AM33XX_PIN_UART1_TXD(MUX_MODE7, flags)
++
++#define AM33XX_UART1_RXD(flags)						AM33XX_PIN_UART1_RXD(MUX_MODE0, flags)
++#define AM33XX_UART1_RXD_MMC1_SDWP(flags)				AM33XX_PIN_UART1_RXD(MUX_MODE1, flags)
++#define AM33XX_UART1_RXD_DCAN1_TX(flags)				AM33XX_PIN_UART1_RXD(MUX_MODE2, flags)
++#define AM33XX_UART1_RXD_I2C1_SDA(flags)				AM33XX_PIN_UART1_RXD(MUX_MODE3, flags)
++#define AM33XX_UART1_RXD_PR1_UART0_RXD(flags)				AM33XX_PIN_UART1_RXD(MUX_MODE5, flags)
++#define AM33XX_UART1_RXD_PR1_PRU1_PRU_R31_16(flags)			AM33XX_PIN_UART1_RXD(MUX_MODE6, flags)
++#define AM33XX_UART1_RXD_GPIO0_14(flags)				AM33XX_PIN_UART1_RXD(MUX_MODE7, flags)
++
++#define AM33XX_UART1_RTSN(flags)					AM33XX_PIN_UART1_RTSN(MUX_MODE0, flags)
++#define AM33XX_UART1_RTSN_TIMER5(flags)					AM33XX_PIN_UART1_RTSN(MUX_MODE1, flags)
++#define AM33XX_UART1_RTSN_DCAN0_RX(flags)				AM33XX_PIN_UART1_RTSN(MUX_MODE2, flags)
++#define AM33XX_UART1_RTSN_I2C2_SCL(flags)				AM33XX_PIN_UART1_RTSN(MUX_MODE3, flags)
++#define AM33XX_UART1_RTSN_SPI1_CS1(flags)				AM33XX_PIN_UART1_RTSN(MUX_MODE4, flags)
++#define AM33XX_UART1_RTSN_PR1_UART0_RTS_N(flags)			AM33XX_PIN_UART1_RTSN(MUX_MODE5, flags)
++#define AM33XX_UART1_RTSN_PR1_EDC_LATCH1_IN(flags)			AM33XX_PIN_UART1_RTSN(MUX_MODE6, flags)
++#define AM33XX_UART1_RTSN_GPIO0_13(flags)				AM33XX_PIN_UART1_RTSN(MUX_MODE7, flags)
++
++#define AM33XX_UART1_CTSN(flags)					AM33XX_PIN_UART1_CTSN(MUX_MODE0, flags)
++#define AM33XX_UART1_CTSN_TIMER6(flags)					AM33XX_PIN_UART1_CTSN(MUX_MODE1, flags)
++#define AM33XX_UART1_CTSN_DCAN0_TX(flags)				AM33XX_PIN_UART1_CTSN(MUX_MODE2, flags)
++#define AM33XX_UART1_CTSN_I2C2_SDA(flags)				AM33XX_PIN_UART1_CTSN(MUX_MODE3, flags)
++#define AM33XX_UART1_CTSN_SPI1_CS0(flags)				AM33XX_PIN_UART1_CTSN(MUX_MODE4, flags)
++#define AM33XX_UART1_CTSN_PR1_UART0_CTS_N(flags)			AM33XX_PIN_UART1_CTSN(MUX_MODE5, flags)
++#define AM33XX_UART1_CTSN_PR1_EDC_LATCH0_IN(flags)			AM33XX_PIN_UART1_CTSN(MUX_MODE6, flags)
++#define AM33XX_UART1_CTSN_GPIO0_12(flags)				AM33XX_PIN_UART1_CTSN(MUX_MODE7, flags)
++
++#define AM33XX_XDMA_EVENT_INTR0(flags)					AM33XX_PIN_XDMA_EVENT_INTR0(MUX_MODE0, flags)
++#define AM33XX_XDMA_EVENT_INTR0_TIMER4(flags)				AM33XX_PIN_XDMA_EVENT_INTR0(MUX_MODE2, flags)
++#define AM33XX_XDMA_EVENT_INTR0_CLKOUT1(flags)				AM33XX_PIN_XDMA_EVENT_INTR0(MUX_MODE3, flags)
++#define AM33XX_XDMA_EVENT_INTR0_SPI1_CS1(flags)				AM33XX_PIN_XDMA_EVENT_INTR0(MUX_MODE4, flags)
++#define AM33XX_XDMA_EVENT_INTR0_PR1_PRU1_PRU_R31_16(flags)		AM33XX_PIN_XDMA_EVENT_INTR0(MUX_MODE5, flags)
++#define AM33XX_XDMA_EVENT_INTR0_EMU2(flags)				AM33XX_PIN_XDMA_EVENT_INTR0(MUX_MODE6, flags)
++#define AM33XX_XDMA_EVENT_INTR0_GPIO0_19(flags)				AM33XX_PIN_XDMA_EVENT_INTR0(MUX_MODE7, flags)
++
++#define AM33XX_XDMA_EVENT_INTR1(flags)					AM33XX_PIN_XDMA_EVENT_INTR1(MUX_MODE0, flags)
++#define AM33XX_XDMA_EVENT_INTR1_TCLKIN(flags)				AM33XX_PIN_XDMA_EVENT_INTR1(MUX_MODE2, flags)
++#define AM33XX_XDMA_EVENT_INTR1_CLKOUT2(flags)				AM33XX_PIN_XDMA_EVENT_INTR1(MUX_MODE3, flags)
++#define AM33XX_XDMA_EVENT_INTR1_TIMER7(flags)				AM33XX_PIN_XDMA_EVENT_INTR1(MUX_MODE4, flags)
++#define AM33XX_XDMA_EVENT_INTR1_PR1_PRU0_PRU_R31_16(flags)		AM33XX_PIN_XDMA_EVENT_INTR1(MUX_MODE5, flags)
++#define AM33XX_XDMA_EVENT_INTR1_EMU3(flags)				AM33XX_PIN_XDMA_EVENT_INTR1(MUX_MODE6, flags)
++#define AM33XX_XDMA_EVENT_INTR1_GPIO0_20(flags)				AM33XX_PIN_XDMA_EVENT_INTR1(MUX_MODE7, flags)
++
++#define AM33XX_NNMI(flags)						AM33XX_PIN_NNMI(MUX_MODE0, flags)
++
++#define AM33XX_TMS(flags)						AM33XX_PIN_TMS(MUX_MODE0, flags)
++#define AM33XX_TDI(flags)						AM33XX_PIN_TDI(MUX_MODE0, flags)
++#define AM33XX_TDO(flags)						AM33XX_PIN_TDO(MUX_MODE0, flags)
++#define AM33XX_TCK(flags)						AM33XX_PIN_TCK(MUX_MODE0, flags)
++#define AM33XX_TRSTN(flags)						AM33XX_PIN_TRSTN(MUX_MODE0, flags)
++
++#define AM33XX_USB0_DRVVBUS(flags)					AM33XX_PIN_USB0_DRVVBUS(MUX_MODE0, flags)
++#define AM33XX_USB0_DRVVBUS_GPIO0_18(flags)				AM33XX_PIN_USB0_DRVVBUS(MUX_MODE7, flags)
++
++#define AM33XX_USB1_DRVVBUS(flags)					AM33XX_PIN_USB1_DRVVBUS(MUX_MODE0, flags)
++#define AM33XX_USB1_DRVVBUS_GPIO3_13(flags)				AM33XX_PIN_USB1_DRVVBUS(MUX_MODE7, flags)
++
++#endif
+diff --git a/arch/arm/boot/dts/ti/omap/am33xx.dtsi b/arch/arm/boot/dts/ti/omap/am33xx.dtsi
+index 0614ffd..95fa679 100644
+--- a/arch/arm/boot/dts/ti/omap/am33xx.dtsi
++++ b/arch/arm/boot/dts/ti/omap/am33xx.dtsi
+@@ -40,6 +40,7 @@ aliases {
+ 		mmc0 = &mmc1;
+ 		mmc1 = &mmc2;
+ 		mmc2 = &mmc3;
++		mdio-gpio0 = &bitbang_mdio0;
+ 	};
+ 
+ 	cpus {
+@@ -167,6 +168,9 @@ target-module@140000 {
+ 			compatible = "ti,sysc-omap4-simple", "ti,sysc";
+ 			clocks = <&l3_aon_clkctrl AM3_L3_AON_DEBUGSS_CLKCTRL 0>;
+ 			clock-names = "fck";
++			ti,hwmods = "debugss";
++			ti,no-reset-on-init;
++			ti,no-idle;
+ 			#address-cells = <1>;
+ 			#size-cells = <1>;
+ 			ranges = <0x0 0x140000 0xec0000>;

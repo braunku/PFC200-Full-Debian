@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: pfc200 <pfc200@localhost>
+Date: Wed, 30 Dec 2026 17:43:27 -0800
+Subject: [PATCH 7/8] serial: 8250_omap: select RS-232 or RS-485 transceiver by
+ GPIO
+
+---
+ drivers/tty/serial/8250/8250_omap.c | 32 ++++++++++++++++++++++++++++-
+ 1 file changed, 31 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/tty/serial/8250/8250_omap.c b/drivers/tty/serial/8250/8250_omap.c
+index 7a2cb61..7be6b1c 100644
+--- a/drivers/tty/serial/8250/8250_omap.c
++++ b/drivers/tty/serial/8250/8250_omap.c
+@@ -19,6 +19,7 @@
+ #include <linux/platform_device.h>
+ #include <linux/slab.h>
+ #include <linux/of.h>
++#include <linux/gpio/consumer.h>
+ #include <linux/of_irq.h>
+ #include <linux/delay.h>
+ #include <linux/pm_runtime.h>
+@@ -147,6 +148,7 @@ struct omap8250_priv {
+ 	spinlock_t rx_dma_lock;
+ 	bool rx_dma_broken;
+ 	bool throttled;
++	struct gpio_desc *rs485en_gpio;	/* selects RS-485 or RS-232 driver */
+ };
+ 
+ struct omap8250_dma_params {
+@@ -366,7 +368,8 @@ static void omap8250_restore_regs(struct uart_8250_port *up)
+ 	serial_out(up, UART_OMAP_MDR3, priv->mdr3);
+ 
+ 	if (up->port.rs485.flags & SER_RS485_ENABLED &&
+-	    up->port.rs485_config == serial8250_em485_config)
++	    (up->port.rs485_config == serial8250_em485_config ||
++	     priv->rs485en_gpio))
+ 		serial8250_em485_stop_tx(up);
+ }
+ 
+@@ -909,6 +912,26 @@ static int omap8250_rs485_config(struct uart_port *port,
+ 	return 0;
+ }
+ 
++/*
++ * Boards with one connector for RS-232 and RS-485 switch between the two
++ * transceivers with a GPIO. AM33xx has no native RS-485 support in the UART,
++ * so direction control is always done by the 8250 software emulation.
++ */
++static int omap8250_rs485_select(struct uart_port *port,
++				 struct ktermios *termios,
++				 struct serial_rs485 *rs485)
++{
++	struct omap8250_priv *priv = port->private_data;
++	int ret;
++
++	ret = serial8250_em485_config(port, termios, rs485);
++	if (!ret)
++		gpiod_set_value(priv->rs485en_gpio,
++				!!(rs485->flags & SER_RS485_ENABLED));
++
++	return ret;
++}
++
+ #ifdef CONFIG_SERIAL_8250_DMA
+ static int omap_8250_rx_dma(struct uart_8250_port *p);
+ 
+@@ -1479,6 +1502,13 @@ static int omap8250_probe(struct platform_device *pdev)
+ 	up.port.throttle = omap_8250_throttle;
+ 	up.port.unthrottle = omap_8250_unthrottle;
+ 	up.port.rs485_config = omap8250_rs485_config;
++	priv->rs485en_gpio = devm_gpiod_get_optional(&pdev->dev, "rs485en",
++						     GPIOD_OUT_LOW);
++	if (IS_ERR(priv->rs485en_gpio))
++		return dev_err_probe(&pdev->dev, PTR_ERR(priv->rs485en_gpio),
++				     "cannot get rs485en gpio\n");
++	if (priv->rs485en_gpio)
++		up.port.rs485_config = omap8250_rs485_select;
+ 	/* same rs485_supported for software emulation and native RS485 */
+ 	up.port.rs485_supported = serial8250_em485_supported;
+ 	up.rs485_start_tx = serial8250_em485_start_tx;

@@ -1,0 +1,147 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: pfc200 <pfc200@localhost>
+Date: Wed, 30 Dec 2026 17:43:26 -0800
+Subject: [PATCH 4/8] net: cpsw_new: run VLAN-unaware in dual-mac mode (from
+ WAGO w05.08.01)
+
+---
+ drivers/net/ethernet/ti/cpsw_ale.c | 28 ++++++++++++++++++++++++++++
+ drivers/net/ethernet/ti/cpsw_new.c | 12 +++++++-----
+ 2 files changed, 35 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/net/ethernet/ti/cpsw_ale.c b/drivers/net/ethernet/ti/cpsw_ale.c
+index a6bb095..2d62b44 100644
+--- a/drivers/net/ethernet/ti/cpsw_ale.c
++++ b/drivers/net/ethernet/ti/cpsw_ale.c
+@@ -502,8 +502,12 @@ int cpsw_ale_add_ucast(struct cpsw_ale *ale, const u8 *addr, int port,
+ 		       int flags, u16 vid)
+ {
+ 	u32 ale_entry[ALE_ENTRY_WORDS] = {0, 0, 0};
++	bool vlan_aware = cpsw_ale_control_get(ale, 0, ALE_VLAN_AWARE);
+ 	int idx;
+ 
++	if (!vlan_aware)
++		flags &= ~ALE_VLAN;
++
+ 	cpsw_ale_set_vlan_entry_type(ale_entry, flags, vid);
+ 
+ 	cpsw_ale_set_addr(ale_entry, addr);
+@@ -528,8 +532,12 @@ int cpsw_ale_del_ucast(struct cpsw_ale *ale, const u8 *addr, int port,
+ 		       int flags, u16 vid)
+ {
+ 	u32 ale_entry[ALE_ENTRY_WORDS] = {0, 0, 0};
++	bool vlan_aware = cpsw_ale_control_get(ale, 0, ALE_VLAN_AWARE);
+ 	int idx;
+ 
++	if (!vlan_aware)
++		flags &= ~ALE_VLAN;
++
+ 	idx = cpsw_ale_match_addr(ale, addr, (flags & ALE_VLAN) ? vid : 0);
+ 	if (idx < 0)
+ 		return -ENOENT;
+@@ -543,8 +551,12 @@ int cpsw_ale_add_mcast(struct cpsw_ale *ale, const u8 *addr, int port_mask,
+ 		       int flags, u16 vid, int mcast_state)
+ {
+ 	u32 ale_entry[ALE_ENTRY_WORDS] = {0, 0, 0};
++	bool vlan_aware = cpsw_ale_control_get(ale, 0, ALE_VLAN_AWARE);
+ 	int idx, mask;
+ 
++	if (!vlan_aware)
++		flags &= ~ALE_VLAN;
++
+ 	idx = cpsw_ale_match_addr(ale, addr, (flags & ALE_VLAN) ? vid : 0);
+ 	if (idx >= 0)
+ 		cpsw_ale_read(ale, idx, ale_entry);
+@@ -577,8 +589,12 @@ int cpsw_ale_del_mcast(struct cpsw_ale *ale, const u8 *addr, int port_mask,
+ {
+ 	u32 ale_entry[ALE_ENTRY_WORDS] = {0, 0, 0};
+ 	int mcast_members = 0;
++	bool vlan_aware = cpsw_ale_control_get(ale, 0, ALE_VLAN_AWARE);
+ 	int idx;
+ 
++	if (!vlan_aware)
++		flags &= ~ALE_VLAN;
++
+ 	idx = cpsw_ale_match_addr(ale, addr, (flags & ALE_VLAN) ? vid : 0);
+ 	if (idx < 0)
+ 		return -ENOENT;
+@@ -636,6 +652,9 @@ int cpsw_ale_add_vlan(struct cpsw_ale *ale, u16 vid, int port_mask, int untag,
+ 	u32 ale_entry[ALE_ENTRY_WORDS] = {0, 0, 0};
+ 	int idx;
+ 
++	if (!cpsw_ale_control_get(ale, 0, ALE_VLAN_AWARE))
++		return 0;
++
+ 	idx = cpsw_ale_match_vlan(ale, vid);
+ 	if (idx >= 0)
+ 		cpsw_ale_read(ale, idx, ale_entry);
+@@ -715,6 +734,9 @@ int cpsw_ale_vlan_del_modify(struct cpsw_ale *ale, u16 vid, int port_mask)
+ 	u32 ale_entry[ALE_ENTRY_WORDS] = {0, 0, 0};
+ 	int idx;
+ 
++	if (!cpsw_ale_control_get(ale, 0, ALE_VLAN_AWARE))
++		return 0;
++
+ 	idx = cpsw_ale_match_vlan(ale, vid);
+ 	if (idx < 0)
+ 		return -ENOENT;
+@@ -732,6 +754,9 @@ int cpsw_ale_del_vlan(struct cpsw_ale *ale, u16 vid, int port_mask)
+ 	u32 ale_entry[ALE_ENTRY_WORDS] = {0, 0, 0};
+ 	int members, idx;
+ 
++	if (!cpsw_ale_control_get(ale, 0, ALE_VLAN_AWARE))
++		return 0;
++
+ 	idx = cpsw_ale_match_vlan(ale, vid);
+ 	if (idx < 0)
+ 		return -ENOENT;
+@@ -769,6 +794,9 @@ int cpsw_ale_vlan_add_modify(struct cpsw_ale *ale, u16 vid, int port_mask,
+ 	int vlan_members, untag_members;
+ 	int idx, ret = 0;
+ 
++	if (!cpsw_ale_control_get(ale, 0, ALE_VLAN_AWARE))
++		return 0;
++
+ 	idx = cpsw_ale_match_vlan(ale, vid);
+ 	if (idx >= 0)
+ 		cpsw_ale_read(ale, idx, ale_entry);
+diff --git a/drivers/net/ethernet/ti/cpsw_new.c b/drivers/net/ethernet/ti/cpsw_new.c
+index d6f19cf..a3aeb49 100644
+--- a/drivers/net/ethernet/ti/cpsw_new.c
++++ b/drivers/net/ethernet/ti/cpsw_new.c
+@@ -573,10 +573,10 @@ static void cpsw_init_host_port(struct cpsw_priv *priv)
+ 	cpsw_ale_start(cpsw->ale);
+ 
+ 	/* switch to vlan unaware mode */
+-	cpsw_ale_control_set(cpsw->ale, HOST_PORT_NUM, ALE_VLAN_AWARE,
+-			     CPSW_ALE_VLAN_AWARE);
++	cpsw_ale_control_set(cpsw->ale, HOST_PORT_NUM, ALE_VLAN_AWARE, 0);
+ 	control_reg = readl(&cpsw->regs->control);
+-	control_reg |= CPSW_VLAN_AWARE | CPSW_RX_VLAN_ENCAP;
++	control_reg &= ~CPSW_RX_VLAN_ENCAP;
++	control_reg &= ~CPSW_VLAN_AWARE;
+ 	writel(control_reg, &cpsw->regs->control);
+ 
+ 	/* setup host port priority mapping */
+@@ -622,7 +622,7 @@ static void cpsw_port_add_dual_emac_def_ale_entries(struct cpsw_priv *priv,
+ 			   HOST_PORT_NUM, ALE_VLAN |
+ 			   ALE_SECURE, slave->port_vlan);
+ 	cpsw_ale_control_set(cpsw->ale, priv->emac_port,
+-			     ALE_PORT_DROP_UNKNOWN_VLAN, 1);
++			     ALE_PORT_DROP_UNKNOWN_VLAN, 0);
+ 	/* learning make no sense in dual_mac mode */
+ 	cpsw_ale_control_set(cpsw->ale, priv->emac_port,
+ 			     ALE_PORT_NOLEARN, 1);
+@@ -1519,9 +1519,11 @@ static void cpsw_port_offload_fwd_mark_update(struct cpsw_common *cpsw)
+ 	dev_dbg(cpsw->dev, "set offload_fwd_mark %d\n", set_val);
+ 
+ 	for (i = 0; i < cpsw->data.slaves; i++) {
++		if (!cpsw->slaves[i].ndev)
++			continue;
++
+ 		struct net_device *sl_ndev = cpsw->slaves[i].ndev;
+ 		struct cpsw_priv *priv = netdev_priv(sl_ndev);
+-
+ 		priv->offload_fwd_mark = set_val;
+ 	}
+ }
