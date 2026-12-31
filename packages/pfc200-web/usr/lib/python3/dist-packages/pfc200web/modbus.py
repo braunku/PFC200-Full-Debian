@@ -122,7 +122,7 @@ def rtu(q, pdu):
     fd = os.open(SERIAL, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     try:
         try: fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError: raise ValueError('the serial port is in use') from None
+        except BlockingIOError: raise ValueError('the serial port is in use, perhaps by the Modbus RTU server') from None
         s = getattr(termios, f'B{baud}'); c = termios.CS8 | termios.CREAD | termios.CLOCAL
         if parity != 'N': c |= termios.PARENB | (termios.PARODD if parity == 'O' else 0)
         if stop == 2: c |= termios.CSTOPB

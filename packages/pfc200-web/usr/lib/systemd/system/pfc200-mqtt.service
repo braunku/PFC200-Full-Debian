@@ -1,0 +1,13 @@
+[Unit]
+Description=I/O modules and controller state by MQTT
+After=network-online.target pfc200-iod.service mosquitto.service
+
+[Service]
+ExecStart=/usr/bin/python3 -I -m pfc200web.mqtt
+Restart=always
+RestartSec=5
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -2,5 +2,14 @@
 set -e
 if [ "$1" = configure ]; then
 	[ -n "$2" ] || systemctl enable pfc200-web >/dev/null 2>&1 || true
-	if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; systemctl restart pfc200-web || true; fi
+	# Debian starts the broker when it is installed. It stays off until it is switched on in the web page,
+	# unless somebody has already configured it.
+	if [ -z "$2" ] || dpkg --compare-versions "$2" lt 1.1; then
+		ls /etc/mosquitto/conf.d/*.conf >/dev/null 2>&1 || systemctl disable --now mosquitto >/dev/null 2>&1 || true
+	fi
+	if [ -d /run/systemd/system ]; then
+		systemctl daemon-reload || true
+		systemctl restart pfc200-web || true
+		systemctl try-restart pfc200-mqtt || true
+	fi
 fi

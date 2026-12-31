@@ -5,13 +5,14 @@
   pfc200-web --set-password  set the web password here"""
 import asyncio, base64, fcntl, getpass, hashlib, hmac, json, os, pty, re, secrets, signal, ssl, struct, subprocess, sys, tempfile, termios, time
 from aiohttp import web, WSMsgType
-from . import catalog, modbus, system
+from . import broker, modbus, mqtt, nodeio, system
 
-ETC, VAR, RUN = '/etc/pfc200', '/var/lib/pfc200-web', '/run/pfc200-web'
+# the variables are for running a second copy beside the real one, for tests
+ETC, VAR, RUN = os.environ.get('PFC200_ETC', '/etc/pfc200'), os.environ.get('PFC200_VAR', '/var/lib/pfc200-web'), os.environ.get('PFC200_RUN', '/run/pfc200-web')
 AUTH, CONFIG, CODE = f'{ETC}/web-password', f'{ETC}/web.json', f'{RUN}/setup-code'
 PENDING, BACKUP_SUM = f'{VAR}/network-pending', '/var/lib/pfc200/internal-flash.sha256'
 STATIC = os.path.join(os.path.dirname(__file__), 'static')
-IOD = os.environ.get('PFC200_IOD_SOCKET', '/run/pfc200-iod.sock'); PORT = int(os.environ.get('PFC200_WEB_PORT', 80))
+PORT = int(os.environ.get('PFC200_WEB_PORT', 80))
 SESSION_HOURS, NETWORK_SECONDS, COPY_PHRASE = 12, 120, 'ERASE HOME1 ON 750-8212'
 LOGOS = {'png': 'image/png', 'jpg': 'image/jpeg', 'webp': 'image/webp', 'svg': 'image/svg+xml'}
 
@@ -44,7 +45,7 @@ def setup_done():
 
 class Server:
     def __init__(self):
-        self.config = {'name': '', 'https': False}
+        self.config = {'name': '', 'https': False, 'parts': dict(nodeio.PARTS)}
         try: self.config.update(json.loads(system.read(CONFIG, '{}')))
         except ValueError: pass
         self.sessions, self.failures = {}, {}
@@ -66,7 +67,7 @@ class Server:
         try:
             if r.path.startswith('/api/'):
                 origin = r.headers.get('Origin')
-                if (r.method != 'GET' or r.path == '/api/shell') and (not origin or origin.split('://')[-1] != r.host):
+                if (r.method != 'GET' or r.path in ('/api/shell', '/api/mqtt/client')) and (not origin or origin.split('://')[-1] != r.host):
                     raise web.HTTPForbidden(text='wrong origin')
                 r['session'] = self.session(r)
                 if not r['session'] and (r.method, r.path) not in self.OPEN: return web.json_response({'error': 'login'}, status=401)
@@ -115,7 +116,7 @@ class Server:
     # --- status
     async def iod(self, **q):
         try:
-            rd, wr = await asyncio.wait_for(asyncio.open_unix_connection(IOD, limit=1 << 20), 2)
+            rd, wr = await asyncio.wait_for(asyncio.open_unix_connection(nodeio.IOD, limit=1 << 20), 2)
             wr.write(json.dumps(q).encode() + b'\n'); a = json.loads(await asyncio.wait_for(rd.readline(), 5)); wr.close()
         except (OSError, ValueError, asyncio.TimeoutError):
             missing = not all(os.path.exists(f'/var/lib/pfc200-kbus/XE164L{i}.bin') for i in (1, 2, 3))
@@ -138,31 +139,12 @@ class Server:
     async def get_io(self, r):
         s = await self.iod(op='status'); s['mine'] = bool(s.get('manual')) and s['manual'] == self.manual_id(r); s['manual'] = bool(s.get('manual'))
         if s['running']:
-            for i, m in enumerate(s['modules']): m.update(self.describe(i + 1, m, s['image']))
-            s['leds'] = system.cache(2, system.leds); s['links'] = [l['up'] for l in system.cache(5, system.links)]
+            s['modules'] = nodeio.modules(s)
+            for m in s['modules']: m['part'] = self.config['parts'].get(m['key'], '') if m['id'] & 0x8000 else m['key']
+            s['leds'] = system.cache(2, system.leds); s['links'] = {l['name'].lower(): l['up'] for l in system.cache(5, system.links)}
+        # which picture of the controller fits: four network ports, or a serial port
+        s['head'] = '8210' if not modbus.serial_present() and len(system.links()) > 2 else '8212'; s['serial'] = modbus.serial_present()
         return web.json_response(s)
-    @staticmethod
-    def describe(pos, m, img):
-        """Catalog texts plus live values. The sizes come from the bus, not from the catalog."""
-        c = catalog.decode_module(pos, m['id']); r = {'pos': pos, 'part': c.part if m['id'] & 0x8000 else c.key, 'text': c.description if c.known else 'Not in the module list, raw values only', 'type': c.kind}
-        for side in ('in', 'out'):
-            start, n = m[side]; data = bytes.fromhex(img[side]); first = img[side + '_first']; ch = []
-            if n and m['id'] & 0x8000: ch = [{'at': start - first + i, 'v': data[(start + i) >> 3] >> ((start + i) & 7) & 1} for i in range(n)]
-            elif n:
-                for i in range(n // 16):
-                    w = start // 16 + i; v = data[w * 2] | data[w * 2 + 1] << 8; x = {'at': w, 'v': v}
-                    eng = catalog.raw_to_eng(v, c.scaling) if c.kind == ('AI' if side == 'in' else 'AO') else None
-                    if eng is not None: x['eng'], x['unit'] = eng, c.unit
-                    d = catalog.channel_diag(v, c.diag) if side == 'in' else None
-                    if d: x['diag'] = d['text']
-                    ch.append(x)
-            r[side + 's'] = ch
-        if m['id'] & 0x8000:
-            r['text'] = 'Digital modules report their size, but not their article number'
-            # diagnostic bits travel with the inputs of an output module
-            if r['ins'] and not r['outs']: r['type'] = 'DI'
-            elif r['outs'] and r['ins']: r['type'] = 'DIO'
-        return r
     def manual_id(self, r): return hashlib.sha256((r['session'] + r.headers.get('X-Tab', '')).encode()).hexdigest()[:24]
     async def post_io(self, r):
         q = await r.json() if r.can_read_body else {}; a = r.match_info['action']; me = self.manual_id(r)
@@ -182,6 +164,130 @@ class Server:
         try: d.update(modbus.parse(q, answer) if answer else {'broadcast': True})
         except ValueError as e: d['error'] = str(e)
         return web.json_response(d)
+
+    # --- MQTT: connection of the I/O modules to a broker
+    def mqtt_status(self):
+        c = mqtt.load(); on = system.run('systemctl', 'is-active', 'pfc200-mqtt', check=False).strip() == 'active'; st = {}
+        if on:
+            try: st = json.loads(system.read(mqtt.STATE, '{}'))
+            except ValueError: pass
+        return {'on': on, 'state': st, 'config': {**{k: v for k, v in c.items() if k != 'password'}, 'has_password': bool(c['password'])}, 'node': mqtt.node_name(c), 'has_ca': os.path.exists(mqtt.CA)}
+    async def get_mqtt(self, r):
+        d = await asyncio.to_thread(self.mqtt_status); io = await self.iod(op='status'); d['modbus'] = io.get('writer') == 'modbus'; d['modules'] = [{'pos': m['pos'], 'type': m['type'], 'ins': len(m['ins']), 'outs': len(m['outs'])} for m in nodeio.modules(io)]
+        return web.json_response(d)
+    @staticmethod
+    def mqtt_config(q):
+        c = mqtt.load()
+        for k, lo, hi in (('port', 1, 65535), ('interval_ms', 100, 60000), ('loss_s', 2, 3600)):
+            if k in q: c[k] = modbus.number(q, k, lo, hi)
+        for k, ok in (('tls', ('off', 'system', 'own', 'insecure')), ('analog', ('eng', 'raw')), ('on_loss', ('off', 'hold'))):
+            if k in q:
+                if q[k] not in ok: raise ValueError(f'{k}: this value is not possible')
+                c[k] = q[k]
+        for k in ('channels', 'write'):
+            if k in q: c[k] = bool(q[k])
+        for k in ('host', 'user', 'base', 'node'):
+            if k in q: c[k] = str(q[k]).strip()[:200]
+        if q.get('password') is not None: c['password'] = str(q['password'])[:200]
+        if not c['host'] or any(x.isspace() for x in c['host']): raise ValueError('enter the host name or address of the broker')
+        if re.search(r'[+#\s]|^/|/$|//|^\$', c['base']): raise ValueError('the first part of the topics must not contain spaces, + or #, and no / at its ends')
+        if re.search(r'[+#/\s]', c['node']): raise ValueError('the node name must not contain spaces, /, + or #')
+        if q.get('ca'):
+            t = str(q['ca'])
+            try: ssl.create_default_context().load_verify_locations(cadata=t)
+            except (ssl.SSLError, ValueError): raise ValueError('this is not a certificate in PEM form') from None
+            system.write(mqtt.CA, t.strip() + '\n')
+        if c['tls'] == 'own' and not os.path.exists(mqtt.CA): raise ValueError('add the certificate of the broker')
+        old = os.umask(0o077)
+        try: system.write(mqtt.CONFIG, json.dumps(c, indent=1))
+        finally: os.umask(old)
+    @staticmethod
+    def mqtt_switch(on):
+        if on:
+            system.run('systemctl', '--no-reload', 'enable', 'pfc200-mqtt'); system.run('systemctl', 'stop', 'pfc200-mqtt', timeout=60)
+            if os.path.exists(mqtt.STATE): os.unlink(mqtt.STATE)
+            system.run('systemctl', 'restart', 'pfc200-mqtt', timeout=60)
+            for _ in range(20):      # until it is connected or knows why not
+                time.sleep(0.5); s = system.read(mqtt.STATE)
+                if s and (json.loads(s)['connected'] or json.loads(s)['error']): break
+        else: system.run('systemctl', '--no-reload', 'disable', 'pfc200-mqtt'); system.run('systemctl', 'stop', 'pfc200-mqtt', timeout=60)
+    async def post_mqtt(self, r):
+        q = await r.json(); on = (await asyncio.to_thread(self.mqtt_status))['on']
+        if q.get('local'):      # one click: account on our own broker
+            pw = secrets.token_urlsafe(18); c = broker.config()
+            if not c['plain']: raise ValueError('port 1883 of the broker is switched off')
+            await asyncio.to_thread(broker.set_user, 'pfc200-io', pw); q = {'on': True, 'host': '127.0.0.1', 'port': 1883, 'tls': 'off', 'user': 'pfc200-io', 'password': pw}
+        await asyncio.to_thread(self.mqtt_config, q); on = bool(q.get('on', on))
+        await asyncio.to_thread(self.mqtt_switch, on); return await self.get_mqtt(r)
+
+    # --- Mosquitto broker
+    async def get_broker(self, r): return web.json_response(await asyncio.to_thread(broker.status))
+    async def post_broker(self, r):
+        q = await r.json(); a = r.match_info['action']
+        if a == 'config': await asyncio.to_thread(broker.apply, q)
+        elif a == 'service': await asyncio.to_thread(broker.service, q['action'])
+        elif a == 'user': await asyncio.to_thread(broker.set_user, str(q['name']), str(q['password']))
+        elif a == 'user_delete': await asyncio.to_thread(broker.delete_user, str(q['name']))
+        elif a == 'certificate':
+            await asyncio.to_thread(broker.certificate)
+            if broker.config()['tls'] and broker.active(): await asyncio.to_thread(broker.restart)
+        else: raise web.HTTPNotFound()
+        return await self.get_broker(r)
+    async def get_brokercert(self, r):
+        if not os.path.exists(broker.CRT): raise ValueError('there is no certificate yet')
+        return web.Response(text=system.read(broker.CRT) + '\n', content_type='application/x-pem-file', headers={'Content-Disposition': f'attachment; filename="{system.read("/proc/sys/kernel/hostname")}-mqtt.crt"'})
+
+    async def get_mqttclient(self, r):
+        """Test client: the browser talks to us by websocket, we talk MQTT."""
+        import paho.mqtt.client as paho
+        ws = web.WebSocketResponse(heartbeat=20, max_msg_size=1 << 18); await ws.prepare(r); r['ws'] = ws
+        loop = asyncio.get_running_loop(); out = asyncio.Queue(); lost = 0; client = None
+        def tell(d):
+            nonlocal lost
+            if out.qsize() > 500: lost += 1; return
+            if lost: d['lost'] = lost; lost = 0
+            out.put_nowait(d)
+        def later(d): loop.call_soon_threadsafe(tell, d)
+        async def sender():
+            while True: await ws.send_json(await out.get())
+        def message(c, u, m):
+            try: text = m.payload[:20000].decode()
+            except UnicodeDecodeError: text = 'hex ' + m.payload[:2000].hex(' ')
+            later({'t': 'msg', 'topic': m.topic, 'payload': text, 'qos': m.qos, 'retain': m.retain})
+        def connected(c, u, f, reason, p):
+            later({'t': 'state', 'on': not reason.is_failure, 'text': 'Connected' if not reason.is_failure else f'The broker refused: {reason}'})
+            if reason.is_failure: c.disconnect()
+        def disconnected(c, u, f, reason, p):       # after a refusal or our own disconnect the text is already there
+            if reason.is_failure: later({'t': 'state', 'on': False, 'text': f'Connection lost: {reason}'})
+        def close():
+            if client: client.disconnect(); client.loop_stop()
+        task = asyncio.create_task(sender())
+        try:
+            async for m in ws:
+                if m.type != WSMsgType.TEXT or self.sessions.get(r['session'], 0) < time.monotonic(): break
+                try:
+                    q = json.loads(m.data); op = q['op']
+                    if op == 'connect':
+                        await asyncio.to_thread(close); client = None
+                        host, port = str(q['host']).strip(), modbus.number(q, 'port', 1, 65535); tls = q.get('tls', 'off')
+                        if not host: raise ValueError('enter the host name or address of the broker')
+                        c = paho.Client(paho.CallbackAPIVersion.VERSION2, client_id='pfc200-test-' + secrets.token_hex(4), reconnect_on_failure=False); c.connect_timeout = 5
+                        c.on_connect, c.on_message = connected, message; c.on_disconnect = disconnected
+                        if q.get('user'): c.username_pw_set(str(q['user']), str(q.get('password') or '') or None)
+                        if tls != 'off': c.tls_set_context(mqtt.tls_context(tls, broker.CRT))
+                        try: await asyncio.to_thread(c.connect, host, port, 30)
+                        except ssl.SSLCertVerificationError as e: raise ValueError(f'the certificate was not accepted: {e.verify_message}') from None
+                        except ssl.SSLError as e: raise ValueError(f'no encrypted connection: {e.reason or e}') from None
+                        except OSError as e: raise ValueError(f'no connection to {host} port {port}: {(e.strerror or str(e)).lower()}') from None
+                        client = c; c.loop_start()
+                    elif op == 'disconnect': await asyncio.to_thread(close); client = None; tell({'t': 'state', 'on': False, 'text': 'Disconnected'})
+                    elif not client or not client.is_connected(): raise ValueError('connect first')
+                    elif op == 'sub': client.subscribe(str(q['topic']), modbus.number(q, 'qos', 0, 2, 0)); tell({'t': 'sub', 'topic': str(q['topic'])})
+                    elif op == 'unsub': client.unsubscribe(str(q['topic'])); tell({'t': 'unsub', 'topic': str(q['topic'])})
+                    elif op == 'pub': client.publish(str(q['topic']), str(q.get('payload', '')), modbus.number(q, 'qos', 0, 2, 0), bool(q.get('retain'))); tell({'t': 'sent', 'topic': str(q['topic'])})
+                except (ValueError, KeyError, TypeError) as e: tell({'t': 'error', 'text': str(e) or 'invalid request'})
+        finally: task.cancel(); await asyncio.to_thread(close)
+        return ws
 
     # --- logs
     async def get_logs(self, r): return web.json_response(await asyncio.to_thread(system.logs, dict(r.query)))
@@ -244,7 +350,7 @@ class Server:
     # --- settings
     async def get_settings(self, r):
         d = await asyncio.to_thread(system.settings)
-        return web.json_response({**d, 'name': self.config['name'], 'https': self.config['https'], 'logo': bool(self.logo()), 'serial': modbus.serial_present(),
+        return web.json_response({**d, 'name': self.config['name'], 'parts': self.config['parts'], 'https': self.config['https'], 'logo': bool(self.logo()), 'serial': modbus.serial_present(),
                                   'pending': os.path.exists(PENDING), 'shell_user': system.shell_user()})
     async def get_timezones(self, r): return web.json_response(await asyncio.to_thread(system.timezones))
     async def post_settings(self, r):
@@ -254,6 +360,7 @@ class Server:
             if len(name) > 60: raise ValueError('the name is too long')
             if q['hostname'] != system.read('/proc/sys/kernel/hostname'): await asyncio.to_thread(system.set_hostname, str(q['hostname']))
             self.config['name'] = name; self.save()
+        elif what == 'parts': self.config['parts'] = {k: str(q.get(k, '')).strip()[:12] for k in nodeio.PARTS}; self.save()
         elif what == 'time': await asyncio.to_thread(system.set_time, str(q['timezone']), bool(q['ntp']), str(q.get('ntp_servers', '')), q.get('now'))
         elif what == 'serial': await asyncio.to_thread(system.set_serial, q['mode'])
         elif what == 'https':
@@ -384,10 +491,10 @@ class Server:
         a.add_get('/', self.index); a.add_static('/static/', STATIC)
         for path, fn in {'session': self.get_session, 'status': self.get_status, 'history': self.get_history, 'io': self.get_io, 'logs': self.get_logs, 'logs/settings': self.get_logset,
                          'logs/file': self.get_logfile, 'storage': self.get_storage, 'storage/folders': self.get_folders, 'storage/backup': self.get_backup, 'settings': self.get_settings,
-                         'timezones': self.get_timezones, 'logo': self.get_logo, 'shell': self.get_shell}.items(): a.add_get('/api/' + path, fn)
+                         'mqtt': self.get_mqtt, 'mqtt/client': self.get_mqttclient, 'broker': self.get_broker, 'broker/cert': self.get_brokercert, 'timezones': self.get_timezones, 'logo': self.get_logo, 'shell': self.get_shell}.items(): a.add_get('/api/' + path, fn)
         for path, fn in {'setup': self.post_setup, 'login': self.post_login, 'logout': self.post_logout, 'password': self.post_password, 'io/{action}': self.post_io, 'client': self.post_client,
                          'logs/settings': self.post_logset, 'storage/copy': self.post_copy, 'settings/{what}': self.post_settings, 'network': self.post_network, 'network/confirm': self.post_confirm,
-                         'logo': self.post_logo, 'power': self.post_power}.items(): a.add_post('/api/' + path, fn)
+                         'logo': self.post_logo, 'power': self.post_power, 'mqtt': self.post_mqtt, 'broker/{action}': self.post_broker}.items(): a.add_post('/api/' + path, fn)
         a.add_delete('/api/logo', self.delete_logo)
         self.runner = web.AppRunner(app, access_log=None, handler_cancellation=True); await self.runner.setup(); await web.TCPSite(self.runner, None, PORT, shutdown_timeout=1).start()
         try: await self.listen_https()
