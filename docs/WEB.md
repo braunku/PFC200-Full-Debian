@@ -9,14 +9,15 @@ HTTPS under Setup, or use the pages only in a network you trust. Whoever has the
 
 | Page | What it does |
 |---|---|
-| Status | Health checks, open ports, and processor, memory and storage use over the last 10 minutes, hour or day |
+| Status | Picture of the controller with all protocols and devices, health checks, open ports, and processor, memory and storage use over the last 10 minutes, hour or day |
 | I/O modules | Picture of the node with live LEDs, a card for every module with all its values, manual mode |
 | Front panel | RUN/STOP switch and USR LEDs, and who controls them: see [PANEL.md](PANEL.md) |
 | Modbus server | Makes the controller answer like a WAGO coupler, by TCP, RTU or both. Off until you switch it on |
-| Modbus client | Sends requests to any device by TCP, or by RTU on the serial port, and shows the raw frames |
+| Data layer | Global variables with live values, and mappings between them, the modules and other devices: see [DATALAYER.md](DATALAYER.md) |
+| Modbus client | Devices that are read and written all the time, and a test client for single requests that shows the raw frames |
 | MQTT | Publishes the modules and the state of the controller, and accepts writes: see [MQTT.md](MQTT.md) |
 | MQTT broker | Mosquitto on the controller: start, users, encryption, and a test client |
-| EtherNet/IP | Adapter for a PLC, and a scanner to test it: see [ETHERNETIP.md](ETHERNETIP.md) |
+| EtherNet/IP | Adapter for a PLC, a scanner for other adapters that runs all the time, and a test scanner: see [ETHERNETIP.md](ETHERNETIP.md) |
 | OPC UA | Server with or without encryption, users, certificates: see [OPCUA.md](OPCUA.md) |
 | Logs | System log with search and live view, delete entries, send the log to a syslog server |
 | Storage | How full the SD card and the internal flash are, what uses the space, the boot device, copy to the internal flash |
@@ -30,6 +31,11 @@ one, so a wrong address cannot lock you out.
 
 ## Status
 ![Status page](images/web-status.png)
+
+![Connections](images/web-overview.png)
+
+*Connections* shows every protocol on the left and every device of the [data layer](DATALAYER.md) on the right. A green line works, a dotted
+line waits for somebody to connect, a red line is a fault with its reason beside it. Boxes without a line are off. Click a box to open its page.
 
 Click a USR LED to switch it, or let all of them blink to find this controller among others.
 
@@ -59,14 +65,14 @@ Only one party at a time can write outputs. All others can read. With *Outputs m
 
 | Choice | Effect |
 |---|---|
-| Automatic (default) | the first of these that is switched on: Modbus, EtherNet/IP, OPC UA, MQTT |
-| Modbus, EtherNet/IP, OPC UA or MQTT | only this one, even if others are on |
+| Automatic (default) | the first of these that is switched on: Modbus, EtherNet/IP, OPC UA, [data layer](DATALAYER.md#outputs-of-io-modules), MQTT |
+| Modbus, EtherNet/IP, OPC UA, data layer or MQTT | only this one, even if others are on |
 
 Manual mode comes before all of them. All outputs go off whenever this changes. At STOP nobody can write, if the
 [switch is set up](PANEL.md#runstop-switch) that way.
 
 ### Manual mode
-Manual mode switches real outputs. While it is on, Modbus (exception 6), EtherNet/IP, OPC UA and MQTT cannot write. All outputs go off when
+Manual mode switches real outputs. While it is on, Modbus (exception 6), EtherNet/IP, OPC UA, the data layer and MQTT cannot write. All outputs go off when
 you end it, when you leave the page, or 15 seconds after the browser stops answering.
 
 Digital modules report only their size, not their article number, so the page shows a likely one,
@@ -139,10 +145,20 @@ The map follows the manual of the 750-341. The manual of the 750-352/362 could n
 - **Not tested:** input, analog and special modules on a real bus, and Modbus RTU with a real device. Compare the first values you read with a meter.
 
 ## Modbus client
-![Modbus client page](images/web-client.png)
+![Devices](images/web-devices.png)
 
-Reads and writes registers and bits of any Modbus device, by TCP or on the serial port, and shows the raw frames. The serial part
+Devices added here are read and written all the time, also when no browser is open. [DATALAYER.md](DATALAYER.md#devices) describes the settings.
+
+![Test client](images/web-client.png)
+
+The test client reads and writes registers and bits of any Modbus device, by TCP or on the serial port, and shows the raw frames. The serial part
 is greyed out on a controller without a serial port, and refused while the Modbus RTU server uses the port.
+
+## Data layer
+![Data layer page](images/web-data.png)
+
+Your own variables as a JSON object, shown with live values, and lines that copy values between them, the I/O modules and the devices.
+[DATALAYER.md](DATALAYER.md) describes the page, the MQTT topics and what happens when something fails.
 
 ## MQTT
 ![MQTT page](images/web-mqtt.png)

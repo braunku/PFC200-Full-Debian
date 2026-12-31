@@ -114,9 +114,11 @@ ignores retained writes.
 
 `get` works the same way: send `modules` to `pfc200/plc1/get` and the answer has the list in `data`.
 
+Your own global variables and other fieldbus devices have [their own topics](DATALAYER.md#mqtt) beside these.
+
 ## Who may write
 1. **Manual mode** on the web page comes first. Nobody else can write meanwhile.
-2. If Modbus, EtherNet/IP or OPC UA is on, that one writes the outputs. MQTT is read only; writes are answered with an error.
+2. If Modbus, EtherNet/IP or OPC UA is on, or a mapping of the [data layer](DATALAYER.md) writes outputs, that one writes the outputs. MQTT is read only; writes are answered with an error.
 3. Otherwise MQTT writes. This can be switched off on the MQTT page.
 
 You can also [choose MQTT](WEB.md#who-sets-the-outputs) on the page *I/O modules*; then it writes even if the others are on. The front panel
