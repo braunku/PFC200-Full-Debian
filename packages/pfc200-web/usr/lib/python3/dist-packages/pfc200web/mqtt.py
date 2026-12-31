@@ -4,16 +4,18 @@ Topics, below <base>/<node>/ (docs/MQTT.md has the complete description):
   status  health  modules  io  modules/<n>  modules/<n>/inputs/<ch>  modules/<n>/outputs/<ch>
   panel  panel/run  panel/switch  panel/leds/<led>
   io/set  modules/<n>/set  modules/<n>/outputs/<ch>/set  panel/set  panel/run/set  panel/leds/<led>/set  get      written by others
-  reply                                                                  answer to each of these"""
+  reply                                                                  answer to each of these
+
+Sparkplug B is a second connection to the same broker, see sparkplug.py."""
 import json, os, queue, signal, ssl, sys, time
 import paho.mqtt.client as paho
-from . import nodeio
+from . import nodeio, sparkplug
 from .nodeio import Refused
 
 ETC = os.environ.get('PFC200_ETC', '/etc/pfc200')
 CONFIG, CA, STATE = f'{ETC}/mqtt.json', f'{ETC}/mqtt-ca.pem', os.environ.get('PFC200_MQTT_STATE', '/run/pfc200-mqtt.json')
 DEFAULTS = {'host': '127.0.0.1', 'port': 1883, 'tls': 'off', 'user': '', 'password': '', 'base': 'pfc200', 'node': '', 'interval_ms': 500, 'channels': True,
-            'analog': 'eng', 'write': True, 'on_loss': 'off', 'loss_s': 5}
+            'analog': 'eng', 'write': True, 'on_loss': 'off', 'loss_s': 5, 'json': True, 'sparkplug': False, 'sp_group': 'PFC200', 'sp_node': '', 'sp_host': ''}
 
 READ = ('status', 'health', 'modules', 'io', 'panel')
 
@@ -32,11 +34,20 @@ def tls_context(mode, ca=CA):
     return x
 
 
+def connection(c, name):
+    x = paho.Client(paho.CallbackAPIVersion.VERSION2, client_id=name)
+    if c['user']: x.username_pw_set(c['user'], c['password'] or None)
+    if c['tls'] != 'off': x.tls_set_context(tls_context(c['tls']))
+    x.reconnect_delay_set(1, 30); return x
+
+
 class Bridge:
     def __init__(self):
         self.c = load(); self.node = nodeio.Node('mqtt', node_name(self.c), self.c['analog'] == 'eng', self.c['write'], 'MQTT'); self.prefix = f"{self.c['base']}/{node_name(self.c)}" if self.c['base'] else node_name(self.c)
         self.inbox = queue.Queue(200); self.sent = {}; self.online = self.fresh = self.stop = False; self.error = None
         self.counts = {'published': 0, 'received': 0, 'refused': 0}; self.last_refused = ''
+        self.edge = sparkplug.Edge(self.c, self.node, self.c['sp_node'] or node_name(self.c), self.counts, self.refused) if self.c['sparkplug'] else None
+    def refused(self, topic, e): self.counts['refused'] += 1; self.last_refused = f'{topic}: {e}'
 
     # --- called by paho's thread
     def on_connect(self, client, _, flags, reason, props):
@@ -65,8 +76,9 @@ class Bridge:
 
     def poll(self):
         # the lease: if this program or the broker goes away, the I/O service switches our outputs off
-        lease = (None if self.c['on_loss'] == 'hold' else self.c['loss_s']) if self.online else None
-        s = self.node.poll(**({'lease': lease} if self.online else {}))
+        lease = (None if self.c['on_loss'] == 'hold' else self.c['loss_s']) if self.online or self.edge and self.edge.alive else None
+        s = self.node.poll(**({'lease': lease} if self.online or self.edge and self.edge.alive else {}))
+        if self.edge: self.edge.update()
         if not self.online: return
         if self.fresh: self.fresh = False; self.sent.clear(); self.health_due = 0
         n = self.node; self.publish('status', n.status()); now = {'status', 'health', 'modules', 'io', 'panel'}; p = n.panel(); one = self.c['channels']
@@ -104,29 +116,32 @@ class Bridge:
                     w = [i for n, x in q['modules'].items() for i in self.node.items(n, x)]
                 self.node.write(w)
             a['ok'] = True
-        except (ValueError, OSError) as e: a.update(ok=False, error=str(e)); self.counts['refused'] += 1; self.last_refused = f'{topic}: {e}'
+        except (ValueError, OSError) as e: a.update(ok=False, error=str(e)); self.refused(topic, e)
         self.publish('reply', a, retain=False)
 
     def note(self):
-        t = json.dumps({'connected': self.online, 'error': self.error, 'prefix': self.prefix, 'last_refused': self.last_refused, 'time': int(time.time()), **self.counts})
+        t = json.dumps({'connected': (self.online or not self.c['json']) and (not self.edge or self.edge.online), 'error': self.error or self.edge and self.edge.error, 'sparkplug': self.edge and self.edge.status(), 'prefix': self.prefix, 'last_refused': self.last_refused, 'time': int(time.time()), **self.counts})
         with open(STATE + '.new', 'w') as f: f.write(t)
         os.replace(STATE + '.new', STATE)
 
     def run(self):
-        c = self.c; self.client = paho.Client(paho.CallbackAPIVersion.VERSION2, client_id=f'pfc200-{node_name(c)}')
+        c = self.c; self.client = connection(c, f'pfc200-{node_name(c)}')
         self.client.on_connect, self.client.on_disconnect, self.client.on_message = self.on_connect, self.on_disconnect, self.on_message
         self.client.on_connect_fail = lambda *a: setattr(self, 'error', f"no connection to {c['host']} port {c['port']}")
-        if c['user']: self.client.username_pw_set(c['user'], c['password'] or None)
-        if c['tls'] != 'off': self.client.tls_set_context(tls_context(c['tls']))
-        self.client.will_set(f'{self.prefix}/status', json.dumps({'online': False}), 1, True); self.client.reconnect_delay_set(1, 30)
+        self.client.will_set(f'{self.prefix}/status', json.dumps({'online': False}), 1, True)
         for s in (signal.SIGTERM, signal.SIGINT): signal.signal(s, lambda *a: setattr(self, 'stop', True))
         self.health_due = 0; sample = note = due = 0
-        self.client.connect_async(c['host'], c['port'], keepalive=max(5, min(30, c['loss_s']))); self.client.loop_start()
+        if c['json']: self.client.connect_async(c['host'], c['port'], keepalive=max(5, min(30, c['loss_s']))); self.client.loop_start()
+        if self.edge: self.edge.start(connection(c, f'pfc200-{node_name(c)}-sparkplug'))
         while not self.stop:
             t = time.monotonic()
             if t >= sample: self.node.sampler.sample(); sample = t + 5
             if t >= due: self.poll(); due = time.monotonic() + c['interval_ms'] / 1000
-            if self.online and t >= self.health_due: self.publish('health', self.node.health()); self.health_due = t + 30
+            if t >= self.health_due and (self.online or self.edge and self.edge.alive):
+                if self.online: self.publish('health', self.node.health())
+                if self.edge: self.edge.health = self.node.health_tree()
+                self.health_due = t + 30
+            if self.edge and self.edge.work(): due = 0
             if t >= note: self.note(); note = t + 2
             try: topic, payload = self.inbox.get(timeout=max(0.01, min(0.5, due - time.monotonic())))
             except queue.Empty: continue
@@ -134,6 +149,7 @@ class Bridge:
         try: self.node.iod(op='status', source='mqtt', lease=0)               # outputs that we set go off
         except OSError: pass
         if self.online: self.client.publish(f'{self.prefix}/status', json.dumps({'online': False}), 1, True).wait_for_publish(2)
+        if self.edge: self.edge.close()
         self.client.disconnect(); self.client.loop_stop(); self.online, self.error = False, 'stopped'; self.note()
 
 

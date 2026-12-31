@@ -127,36 +127,7 @@ class Bridge:
         for l in self.p.stdout: self.inbox.put(l.rstrip('\n').split('\t'))
         self.inbox.put(['end'])
 
-    # --- the tree. Everything is given as {path: (type, value, writable)}; only differences are sent
-    def tree(self):
-        n = self.node; s = n.status(); t = {}; w = n.may_write
-        for k in ('online', 'io_running', 'writable'): t[f'status/{k}'] = ('b', s[k], 0)
-        t['status/reason'] = ('s', s.get('reason', ''), 0)
-        p = n.panel()
-        if p:
-            for k, y in (('position', 's'), ('mode', 's'), ('rst', 'b')): t[f'panel/switch/{k}'] = (y, p['switch'][k], 0)
-            t['panel/run'] = ('b', p['switch']['run'], w)
-            for k, v in p['leds'].items(): t[f'panel/leds/{k}'] = ('s', v, w and k != 'mode')
-        for m, l in zip(n.mods, n.listing()['modules']):
-            b = f"modules/{m['pos']}"; v = n.module(m); d = nodeio.digital(m)
-            for k in ('type', 'article', 'description', 'unit'): t[f'{b}/{k}'] = ('s', l[k] or '', 0)
-            t[f'{b}/id'] = ('u', m['id'], 0)
-            for side, xs in (('inputs', m['ins']), ('outputs', m['outs'])):
-                for i, x in enumerate(xs): t[f'{b}/{side}/{i + 1}'] = ('b' if d else 'd' if n.real and 'eng' in x else 'u', v[side][str(i + 1)], w and side == 'outputs')
-                if not d:
-                    for i, x in enumerate(xs): t[f'{b}/raw_{side}/{i + 1}'] = ('u', x['v'], w and side == 'outputs')
-            if not d and m['diag']:
-                for i, x in enumerate(m['ins']): t[f'{b}/faults/{i + 1}'] = ('s', x.get('diag', ''), 0)
-        return t
-    def health_tree(self):
-        h = self.node.health(); t = {}
-        for k, v in h.items():
-            if k in ('network', 'checks'): continue
-            t[f'health/{k}'] = ('s' if isinstance(v, str) else 'i' if k in ('uptime_s', 'time') else 'd', v if v is not None else 0, 0)
-        for k, v in h['network'].items(): t[f'health/network/{k}'] = ('s', ', '.join(v) if v else '', 0)
-        for k, v in h['checks'].items(): t[f'health/checks/{k}/state'] = ('s', v['state'], 0); t[f'health/checks/{k}/text'] = ('s', v['text'], 0)
-        return t
-
+    # --- the tree: only differences are sent
     def folder(self, path):
         if path in self.folders or not path: return
         up, _, name = path.rpartition('/'); self.folder(up); self.send('O', path, up, name); self.folders.add(path)
@@ -221,8 +192,8 @@ class Bridge:
                 now = time.monotonic()
                 if now >= sample: self.node.sampler.sample(); sample = now + 5
                 if self.state['running'] and now >= due:
-                    s = self.node.poll(lease=5); self.show(self.tree(), lambda k: not k.startswith('health/')) if s.get('running') or not self.shown else self.show({**{k: v for k, v in self.tree().items() if not k.startswith('modules/')}}, lambda k: k.startswith(('status/', 'panel/')))
-                    if now >= health: self.show(self.health_tree(), lambda k: k.startswith('health/')); health = now + 10
+                    s = self.node.poll(lease=5); self.show(self.node.tree(), lambda k: not k.startswith('health/')) if s.get('running') or not self.shown else self.show({**{k: v for k, v in self.node.tree().items() if not k.startswith('modules/')}}, lambda k: k.startswith(('status/', 'panel/')))
+                    if now >= health: self.show(self.node.health_tree(), lambda k: k.startswith('health/')); health = now + 10
                     self.p.stdin.flush(); due = now + c['interval_ms'] / 1000
                 if now >= note: self.note(); note = now + 2
                 try: f = self.inbox.get(timeout=max(0.01, min(0.5, due - time.monotonic())))

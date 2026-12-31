@@ -125,6 +125,36 @@ class Node:
         return {'state': worst, 'cpu_percent': now[0], 'memory_percent': now[1], 'storage_percent': now[2], 'load': round(i['load'][0], 2), 'uptime_s': i['uptime'], 'time': i['time'], 'model': i['model'],
                 'system': i['os'], 'kernel': i['kernel'], 'boot_device': system.boot_device()['name'], 'network': {l['name']: l['addresses'] if l['up'] else None for l in i['links']}, 'checks': {c['name']: {'state': c['state'], 'text': c['text']} for c in checks}}
 
+    # --- everything as {path: (type, value, writable)} for OPC UA and Sparkplug. Types: b bool, d double, i int64, u uint16, s string
+    def tree(self):
+        s = self.status(); t = {}; w = self.may_write
+        for k in ('online', 'io_running', 'writable'): t[f'status/{k}'] = ('b', s[k], 0)
+        t['status/reason'] = ('s', s.get('reason', ''), 0)
+        p = self.panel()
+        if p:
+            for k, y in (('position', 's'), ('mode', 's'), ('rst', 'b')): t[f'panel/switch/{k}'] = (y, p['switch'][k], 0)
+            t['panel/run'] = ('b', p['switch']['run'], w)
+            for k, v in p['leds'].items(): t[f'panel/leds/{k}'] = ('s', v, w and k != 'mode')
+        for m, l in zip(self.mods, self.listing()['modules']):
+            b = f"modules/{m['pos']}"; v = self.module(m); d = digital(m)
+            for k in ('type', 'article', 'description', 'unit'): t[f'{b}/{k}'] = ('s', l[k] or '', 0)
+            t[f'{b}/id'] = ('u', m['id'], 0)
+            for side, xs in (('inputs', m['ins']), ('outputs', m['outs'])):
+                for i, x in enumerate(xs): t[f'{b}/{side}/{i + 1}'] = ('b' if d else 'd' if self.real and 'eng' in x else 'u', v[side][str(i + 1)], w and side == 'outputs')
+                if not d:
+                    for i, x in enumerate(xs): t[f'{b}/raw_{side}/{i + 1}'] = ('u', x['v'], w and side == 'outputs')
+            if not d and m['diag']:
+                for i, x in enumerate(m['ins']): t[f'{b}/faults/{i + 1}'] = ('s', x.get('diag', ''), 0)
+        return t
+    def health_tree(self):
+        h = self.health(); t = {}
+        for k, v in h.items():
+            if k in ('network', 'checks'): continue
+            t[f'health/{k}'] = ('s' if isinstance(v, str) else 'i' if k in ('uptime_s', 'time') else 'd', v if v is not None else 0, 0)
+        for k, v in h['network'].items(): t[f'health/network/{k}'] = ('s', ', '.join(v) if v else '', 0)
+        for k, v in h['checks'].items(): t[f'health/checks/{k}/state'] = ('s', v['state'], 0); t[f'health/checks/{k}/text'] = ('s', v['text'], 0)
+        return t
+
     # --- writing
     def items(self, n, change):
         """{"outputs": {"1": true}} for module n -> writes for the I/O service"""
