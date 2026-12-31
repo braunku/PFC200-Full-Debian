@@ -100,6 +100,21 @@ each in the order of the modules. Bit addresses count digital channels only.
 | `0x2040` | write `0x55AA` or `0xAA55` to restart the I/O (Debian keeps running) |
 | `0x3000`-`0x3016` | [front panel](PANEL.md#for-programs), an addition of this project |
 
+**Register types.** What to choose in a Modbus client:
+
+| Data | Type | First address (from 0) | Traditional number | Read | Write |
+|---|---|---|---|---|---|
+| outputs, as words | holding register | 512 | 400513 | FC 3, 23 | FC 6, 16, 22, 23 |
+| outputs, single bits | coil | 512 | 000513 | FC 1 | FC 5, 15 |
+| inputs, as words | input register | 0 | 300001 | FC 4 | - |
+| inputs, single bits | discrete input | 0 | 100001 | FC 2 | - |
+
+Some clients count from 1: enter 513 instead of 512 there, and 1 instead of 0. The address decides what you get, not the type:
+FC 3 and FC 4 return the same data, and so do FC 1 and FC 2. A client that only knows holding registers can read the inputs from address 0.
+
+FC 23 writes first and then reads, so the answer already contains the new outputs. It always writes at least one register;
+to read without writing, use FC 3.
+
 Addresses in the input and output areas that no module uses read as 0, so a client can read a whole block, for example 125 registers from 512.
 Writing to an output that does not exist gives exception 2.
 
