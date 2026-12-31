@@ -3,7 +3,7 @@
     import kbus
     b = kbus.KBus()                     # stop the I/O service first: systemctl stop pfc200-iod
     b.set_bit(0, 1)                     # digital output channel 1 on
-    b.hold(2)                           # keep the bus running, outputs drop when it stops
+    b.hold(2)                           # keep the bus running; see docs/KBUS.md
     print(b.input_image())              # words first, then digital bits, like a fieldbus coupler
 """
 import ctypes, fcntl, os, struct, time
@@ -21,6 +21,7 @@ ARTICLES = {6021: 653, 6011: 651, 6001: 650, 5111: 634, 5101: 631, 5001: 630, 40
 
 
 class KBusError(OSError): pass
+class Busy(KBusError): pass        # another program has the bus
 
 
 def module_id(m):
@@ -77,7 +78,7 @@ class KBus(Image):
         self.fd = os.open(dev, os.O_RDWR | os.O_CLOEXEC)
         try:
             try: fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError: raise KBusError('the bus is in use, probably by the I/O service: systemctl stop pfc200-iod') from None
+            except BlockingIOError: raise Busy('the bus is in use by another program; if it is the I/O service: systemctl stop pfc200-iod') from None
             os.write(self.fd, struct.pack('=I', 1))          # ready interrupt on
             s = self.status()
             self.count, self.size, self.mux = s[0], s[1], max(1, s[3])
