@@ -1,6 +1,6 @@
 # Plan: Debian on the WAGO 750-8212
 
-Status: **approved 2026-12-30; Phase 2 in progress.** The image builds and passes the checks that need no hardware. Evidence is in [BOOT.md](BOOT.md).
+Status: Phase 2 done: Debian boots from SD on a real controller. Phase 3 (internal storage) not started. Evidence is in [BOOT.md](BOOT.md).
 
 ## Recommended design
 
@@ -73,10 +73,10 @@ build stops if neither an SSH key nor a password is supplied.
 
 ## Decisions
 
-1. **Kernel updates:** through `apt upgrade`, so the kernel packages need a signed apt repository. Location: this PC, on the LAN (`http://192.168.4.39:8150`), not served yet.
-2. **KBUS:** open kernel driver only. No WAGO binaries, so I/O modules will not be usable.
+1. **Kernel updates:** through `apt upgrade`, so the kernel packages need a signed apt repository. Its address is a local setting (`APT_REPO_URL`).
+2. **KBUS:** open kernel driver and open Python tools. The co-processor's program is WAGO's, so each user copies it from their own controller.
 3. **Serial cable:** available. The first boot will be watched on the service port.
 4. **Network:** DHCP on X1 and X2.
-5. **Login:** SSH public key built in, no password. Dedicated key `~/.ssh/pfc200`, user `kurt` with passwordless sudo, no root login.
+5. **Login:** SSH public key built in, no password. Dedicated key `~/.ssh/pfc200`, one user with passwordless sudo, no root login.
 6. **Existing data:** nothing on the device needs keeping. The verified backup is still required, because
    it is the only route back to exact FW31 and holds the factory data.

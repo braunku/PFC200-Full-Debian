@@ -1,4 +1,4 @@
-# PFC200 Jailbreak
+# PFC200 Full Debian
 
 Debian 13 armhf for the WAGO PFC200 G2 750-8212. Only this model; never mix in files of other models.
 
@@ -6,6 +6,7 @@ Debian 13 armhf for the WAGO PFC200 G2 750-8212. Only this model; never mix in f
 - `./build.sh` builds everything in a container; `test/check-image.sh` checks the result
 - `scripts/pfc-ssh 'cmd' </dev/null` runs a command on the test device (credentials in `.env`)
 - After changing `kernel/`, raise `PFC_KERNEL_REVISION` in `versions.env`; after changing `packages/`, raise that package's version
+- Personal settings (`APT_REPO_URL`, login) go in `local.env`, which is not in git. The repository is public.
 
 ## Safety rules
 - Never write to, erase or rename anything on internal storage or the MLO without explicit approval for that step.
