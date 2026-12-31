@@ -145,9 +145,8 @@ class Coupler:
                 with b.lock:
                     if not b.bus: raise Fault(4)
                     img = b.bus.outputs if out else b.inputs()
-                    first = addr - base + start
-                    if (first + n) * 2 > len(img): raise Fault(2)
-                    return list(struct.unpack_from(f'<{n}H', img, first * 2))
+                    first = addr - base + start; part = bytes(img[first * 2:(first + n) * 2])       # behind the last module: 0
+                    return list(struct.unpack(f'<{n}H', part.ljust(n * 2, b'\0')))
         whole = self.block(addr)
         if whole:
             if n > len(whole): raise Fault(2)
@@ -249,9 +248,9 @@ class Coupler:
             b = self.bus.bus
             if not b: raise Fault(4)
             img, zero, end = (b.outputs, b.out_first, b.out_bits) if out else (self.bus.inputs(), b.in_first, b.in_bits)
-            if not ok or zero + first + n > end: raise Fault(2)
+            if not ok: raise Fault(2)
             r = bytearray((n + 7) // 8)
-            for i in range(n):
+            for i in range(min(n, end - zero - first)):              # behind the last channel: 0
                 p = zero + first + i
                 if img[p >> 3] >> (p & 7) & 1: r[i >> 3] |= 1 << (i & 7)
             return bytes(r)

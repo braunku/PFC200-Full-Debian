@@ -61,6 +61,32 @@ Add a *Generic Ethernet Module*. These are the usual fields; the steps were not 
 
 For a read-only module choose *Input Data - SINT* and output instance 198.
 
+## All settings of a scanner
+The controller is the **adapter** (target). Your PLC or program must be the **scanner** (originator). Two adapters cannot talk to each other: a
+program that offers both, such as ROVE or Cairn, needs the device type *EtherNet/IP Scanner*. The page shows this table with the sizes for your modules.
+
+| Setting | Value | Notes |
+|---|---|---|
+| Output instance (O → T) | 101 to 103 | from the PLC to the controller; size from the page |
+| Input instance (T → O) | 104 to 109 | from the controller to the PLC; size from the page |
+| Config instance | 100, size 0 | |
+| Input only instance | 198 | heartbeat, size 0 |
+| Listen only instance | 199 | heartbeat, size 0; needs another connection with multicast |
+| RPI | 10 ms or more | 5 ms is the lowest |
+| O → T header | run/idle (`run_idle`) | 32 bits |
+| T → O header | none (`modeless`) | |
+| Connection type | point to point, both directions | T → O can be multicast |
+| Transport | class 1, cyclic | |
+| Timeout multiplier | 4 or more | 16 if the connection drops out |
+| Vendor ID, device type, product code | 65535, 12, 8212 | electronic key; 0 = do not check |
+| Revision | 1.1 | |
+| Ports | TCP 44818, UDP 2222 | |
+
+Sizes are in bytes without header and sequence count.
+
+Byte and bit numbers count from 0. With input instance 104 or 105 byte 0 is the status byte. In a node with digital modules only, DI 1 is therefore input byte 1
+bit 0, and DO 1 is output byte 0 bit 0. In ROVE addresses: `in:1.0` and `out:0.0`.
+
 ## Behaviour
 - **One PLC controls the outputs.** A second one is refused, but up to 16 connections can read.
 - **PLC in program mode:** all outputs go off.

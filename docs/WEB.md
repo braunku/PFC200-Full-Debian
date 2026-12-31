@@ -100,6 +100,9 @@ each in the order of the modules. Bit addresses count digital channels only.
 | `0x2040` | write `0x55AA` or `0xAA55` to restart the I/O (Debian keeps running) |
 | `0x3000`-`0x3016` | [front panel](PANEL.md#for-programs), an addition of this project |
 
+Addresses in the input and output areas that no module uses read as 0, so a client can read a whole block, for example 125 registers from 512.
+Writing to an output that does not exist gives exception 2.
+
 As on a WAGO coupler, a write to an address from 0 to 255 (bits: 0 to 511) also reaches the outputs, because inputs cannot be written.
 
 **Watchdog:** write the time (0.1 s) to `0x1000`, the function codes that keep it alive to `0x1001` (bit 0 = FC 1), then a
