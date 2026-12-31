@@ -12,19 +12,36 @@ R 'tr "\0" "\n" < /proc/device-tree/compatible' | grep -qx 'wago,am335x-pfc-750_
 mkdir -p "$OUT"
 size=$(R 'cat /sys/block/mmcblk1/size'); size=$((size * 512))
 [ "$(df --output=avail -B1 "$OUT" | tail -1)" -gt $((size + 100000000)) ] || { echo "Not enough space in $OUT" >&2; exit 1; }
-# The device hashes exactly the bytes it sends, so the copy can be checked even while it is running.
-pull() { # source file
-  echo "reading $1"
-  R "{ cat '$1' | tee /dev/fd/3 | sha256sum >&2; } 3>&1" > "$OUT/$2" 2> "$OUT/$2.err"
-  local want have; want=$(grep -oE '^[0-9a-f]{64}' "$OUT/$2.err" | tail -1); have=$(sha256sum < "$OUT/$2" | cut -c1-64)
-  [ -n "$want" ] && [ "$want" = "$have" ] || { echo "FAILED: $2 does not match what the device sent" >&2; exit 1; }
-  echo "$have  $2" >> "$OUT/SHA256SUMS"
+CH=8  # MiB per checked block
+pull() { # source file: copy, then let the device hash every block and compare
+  local n tries bad i
+  echo "$(date +%T) copying $1"
+  R "dd if='$1' bs=1M 2>/dev/null" > "$OUT/$2"
+  n=$(( ($(stat -c %s "$OUT/$2") + CH * 1048576 - 1) / (CH * 1048576) ))
+  echo "$(date +%T) checking $n blocks against the device"
+  R "i=0; while [ \$i -lt $n ]; do dd if='$1' bs=1M count=$CH skip=\$((i * $CH)) 2>/dev/null | sha256sum | cut -c1-64; i=\$((i + 1)); done" > "$OUT/$2.device-blocks"
+  [ "$(wc -l < "$OUT/$2.device-blocks")" = "$n" ] || { echo "FAILED: the device did not hash all blocks" >&2; exit 1; }
+  hash1() { dd if="$OUT/$2" bs=1M count=$CH skip=$(($1 * CH)) status=none | sha256sum | cut -c1-64; }
+  bad=$(paste -d' ' "$OUT/$2.device-blocks" <(for ((i = 0; i < n; i++)); do hash1 $i "$2"; done) | awk '$1 != $2 {print NR - 1}')
+  # Mounted filesystems change while the device runs: fetch those blocks again until copy and device agree.
+  for i in $bad; do
+    for tries in 1 2 3 4 5 6; do
+      R "dd if='$1' bs=1M count=$CH skip=$((i * CH)) 2>/dev/null" | dd of="$OUT/$2" bs=1M seek=$((i * CH)) conv=notrunc iflag=fullblock status=none
+      [ "$(R "dd if='$1' bs=1M count=$CH skip=$((i * CH)) 2>/dev/null | sha256sum" | cut -c1-64)" != "$(hash1 $i "$2")" ] || { echo "  block $i changed meanwhile, fetched again, matches"; continue 2; }
+    done
+    echo "FAILED: block $i ($((i * CH)) MiB) of $1 keeps differing" >&2; exit 1
+  done
+  ( cd "$OUT"; sha256sum "$2" >> SHA256SUMS )
 }
 pull /dev/mmcblk1 emmc.img
 [ "$(stat -c %s "$OUT/emmc.img")" = "$size" ] || { echo "FAILED: emmc.img has the wrong size" >&2; exit 1; }
 pull /dev/mmcblk1boot0 emmc-boot0.img
 pull /dev/mmcblk1boot1 emmc-boot1.img
-E=$(R 'ls /sys/bus/i2c/devices/*-0054/eeprom'); pull "$E" eeprom.bin
+# The EEPROM arrives in 4 KiB pieces, so it is copied and hashed whole instead of in blocks.
+E=$(R 'ls /sys/bus/i2c/devices/*-0054/eeprom'); echo "$(date +%T) copying $E"
+R "cat '$E'" > "$OUT/eeprom.bin"
+[ "$(R "cat '$E' | sha256sum" | cut -c1-64)" = "$(sha256sum < "$OUT/eeprom.bin" | cut -c1-64)" ] || { echo "FAILED: eeprom.bin differs from the device" >&2; exit 1; }
+( cd "$OUT"; sha256sum eeprom.bin >> SHA256SUMS )
 [ "$(stat -c %s "$OUT/eeprom.bin")" = 65536 ] || { echo "FAILED: eeprom.bin has the wrong size" >&2; exit 1; }
 # Independent look at the content
 ( cd "$OUT"; sha256sum --quiet -c SHA256SUMS )
@@ -34,7 +51,7 @@ dump=$(sed -nE 's/^.*emmc\.img([0-9]+) : start= *([0-9]+), size= *([0-9]+).*/\1 
 # an extended partition shows up as 1 KiB in the kernel, so only compare starts
 [ "$(cut -d' ' -f1,2 <<< "$live")" = "$(cut -d' ' -f1,2 <<< "$dump")" ] || { echo "FAILED: partition table differs from the device" >&2; exit 1; }
 s=$(awk '$1==1{print $2}' <<< "$dump")
-mdir -b -i "$OUT/emmc.img@@$((s * 512))" ::/ > "$OUT/boot-files.txt"
+docker run --rm --network none -u "$(id -u):$(id -g)" -v "$OUT:/b:ro" pfc200-build mdir -b -i "/b/emmc.img@@$((s * 512))" ::/ > "$OUT/boot-files.txt"
 grep -qi '/mlo$' "$OUT/boot-files.txt" && grep -qi 'barebox' "$OUT/boot-files.txt" || { echo "FAILED: MLO or barebox missing in the dump" >&2; exit 1; }
 date -Is > "$OUT/VERIFIED"
 echo "Backup complete and verified: $OUT"
