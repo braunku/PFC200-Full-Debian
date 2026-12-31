@@ -85,6 +85,7 @@ def restart():
 
 def service(action):
     if action == 'start':
+        if system.held('mosquitto'): raise ValueError('the RUN/STOP switch is at STOP and holds the broker back')
         if not os.path.exists(CONF): write_conf(config())
         restart()
     elif action == 'stop': system.run('systemctl', 'stop', 'mosquitto', timeout=60)
@@ -93,5 +94,5 @@ def service(action):
 
 def status():
     conn = system.run('ss', '-Htn', 'state', 'established', '( sport = :1883 or sport = :8883 )', check=False)
-    return {'active': active(), 'enabled': system.run('systemctl', 'is-enabled', 'mosquitto', check=False).strip() == 'enabled', 'config': config(), 'users': sorted(users()), 'certificate': cert_info(),
+    return {'active': active(), 'held': system.held('mosquitto'), 'enabled': system.run('systemctl', 'is-enabled', 'mosquitto', check=False).strip() == 'enabled', 'config': config(), 'users': sorted(users()), 'certificate': cert_info(),
             'connections': len([l for l in conn.splitlines() if l.strip()]), 'installed': os.path.exists('/usr/sbin/mosquitto')}

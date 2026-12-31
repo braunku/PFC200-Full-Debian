@@ -5,7 +5,7 @@
   pfc200-web --set-password  set the web password here"""
 import asyncio, base64, fcntl, getpass, hashlib, hmac, json, os, pty, re, secrets, signal, ssl, struct, subprocess, sys, tempfile, termios, time
 from aiohttp import web, WSMsgType
-from . import broker, modbus, mqtt, nodeio, system
+from . import broker, eipscan, modbus, mqtt, nodeio, opcua, system
 
 # the variables are for running a second copy beside the real one, for tests
 ETC, VAR, RUN = os.environ.get('PFC200_ETC', '/etc/pfc200'), os.environ.get('PFC200_VAR', '/var/lib/pfc200-web'), os.environ.get('PFC200_RUN', '/run/pfc200-web')
@@ -67,7 +67,7 @@ class Server:
         try:
             if r.path.startswith('/api/'):
                 origin = r.headers.get('Origin')
-                if (r.method != 'GET' or r.path in ('/api/shell', '/api/mqtt/client')) and (not origin or origin.split('://')[-1] != r.host):
+                if (r.method != 'GET' or r.path in ('/api/shell', '/api/mqtt/client', '/api/eip/scanner')) and (not origin or origin.split('://')[-1] != r.host):
                     raise web.HTTPForbidden(text='wrong origin')
                 r['session'] = self.session(r)
                 if not r['session'] and (r.method, r.path) not in self.OPEN: return web.json_response({'error': 'login'}, status=401)
@@ -130,7 +130,7 @@ class Server:
         d = await asyncio.to_thread(lambda: {**system.info(), 'ports': system.cache(10, system.ports), 'health': system.health(now, io, boot['name'])})
         s = os.statvfs('/')
         d.update(now=now, boot=boot, disk={'total': s.f_blocks * s.f_frsize, 'used': (s.f_blocks - s.f_bfree) * s.f_frsize}, serial=modbus.serial_present(),
-                 leds=system.cache(2, system.leds))
+                 leds=system.cache(1, system.leds), panel=io.get('panel'))
         return web.json_response(d)
     async def get_history(self, r):
         return web.json_response(list(self.sampler.coarse if r.query.get('range') == '24h' else self.sampler.fine))
@@ -151,9 +151,14 @@ class Server:
         if a == 'manual': return web.json_response(await self.iod(op='manual', id=me, start=bool(q.get('start'))))
         if a == 'manual_end': return web.json_response(await self.iod(op='manual_end', id=me))
         if a == 'write': return web.json_response(await self.iod(op='write', id=me, value=q['value'], **{k: q[k] for k in ('bit', 'word') if k in q}))
+        if a == 'panel': return web.json_response(await self.iod(op='panel', who='web', **{k: q[k] for k in ('run', 'leds') if k in q}))
         if a == 'rescan': return web.json_response(await self.iod(op='rescan'))
         if a == 'config': return web.json_response(await self.iod(op='config', set=q))
         raise web.HTTPNotFound()
+
+    async def get_panel(self, r):
+        io = await self.iod(op='status'); return web.json_response({'panel': io.get('panel'), 'config': io.get('config'), 'leds': system.cache(0.5, system.leds), 'offline': io.get('offline')})
+    async def get_scanner(self, r): return await eipscan.serve(r, lambda: self.sessions.get(r['session'], 0) >= time.monotonic())
 
     async def post_client(self, r):
         q = await r.json(); pdu = modbus.build(q)
@@ -167,13 +172,13 @@ class Server:
 
     # --- MQTT: connection of the I/O modules to a broker
     def mqtt_status(self):
-        c = mqtt.load(); on = system.run('systemctl', 'is-active', 'pfc200-mqtt', check=False).strip() == 'active'; st = {}
-        if on:
+        c = mqtt.load(); on = system.enabled('pfc200-mqtt'); held = system.held('pfc200-mqtt'); st = {}
+        if on and not held:
             try: st = json.loads(system.read(mqtt.STATE, '{}'))
             except ValueError: pass
-        return {'on': on, 'state': st, 'config': {**{k: v for k, v in c.items() if k != 'password'}, 'has_password': bool(c['password'])}, 'node': mqtt.node_name(c), 'has_ca': os.path.exists(mqtt.CA)}
+        return {'on': on, 'held': held, 'state': st, 'config': {**{k: v for k, v in c.items() if k != 'password'}, 'has_password': bool(c['password'])}, 'node': mqtt.node_name(c), 'has_ca': os.path.exists(mqtt.CA)}
     async def get_mqtt(self, r):
-        d = await asyncio.to_thread(self.mqtt_status); io = await self.iod(op='status'); d['modbus'] = io.get('writer') == 'modbus'; d['modules'] = [{'pos': m['pos'], 'type': m['type'], 'ins': len(m['ins']), 'outs': len(m['outs'])} for m in nodeio.modules(io)]
+        d = await asyncio.to_thread(self.mqtt_status); io = await self.iod(op='status'); d['writer'] = io.get('writer'); d['modules'] = [{'pos': m['pos'], 'type': m['type'], 'ins': len(m['ins']), 'outs': len(m['outs'])} for m in nodeio.modules(io)]
         return web.json_response(d)
     @staticmethod
     def mqtt_config(q):
@@ -203,14 +208,9 @@ class Server:
         finally: os.umask(old)
     @staticmethod
     def mqtt_switch(on):
-        if on:
-            system.run('systemctl', '--no-reload', 'enable', 'pfc200-mqtt'); system.run('systemctl', 'stop', 'pfc200-mqtt', timeout=60)
-            if os.path.exists(mqtt.STATE): os.unlink(mqtt.STATE)
-            system.run('systemctl', 'restart', 'pfc200-mqtt', timeout=60)
-            for _ in range(20):      # until it is connected or knows why not
-                time.sleep(0.5); s = system.read(mqtt.STATE)
-                if s and (json.loads(s)['connected'] or json.loads(s)['error']): break
-        else: system.run('systemctl', '--no-reload', 'disable', 'pfc200-mqtt'); system.run('systemctl', 'stop', 'pfc200-mqtt', timeout=60)
+        system.switch('pfc200-mqtt', on, mqtt.STATE, lambda s: s.get('connected') or s.get('error'))
+        c = mqtt.load(); s = json.loads(system.read(opcua.STATE, '{}') or '{}')
+        if s.get('running') and s.get('prefix') != '/'.join(x for x in (c['base'], mqtt.node_name(c)) if x): system.run('systemctl', 'try-restart', 'pfc200-opcua', timeout=60)      # shares the names
     async def post_mqtt(self, r):
         q = await r.json(); on = (await asyncio.to_thread(self.mqtt_status))['on']
         if q.get('local'):      # one click: account on our own broker
@@ -219,6 +219,40 @@ class Server:
             await asyncio.to_thread(broker.set_user, 'pfc200-io', pw); q = {'on': True, 'host': '127.0.0.1', 'port': 1883, 'tls': 'off', 'user': 'pfc200-io', 'password': pw}
         await asyncio.to_thread(self.mqtt_config, q); on = bool(q.get('on', on))
         await asyncio.to_thread(self.mqtt_switch, on); return await self.get_mqtt(r)
+
+    # --- OPC UA
+    def opcua_status(self):
+        c = opcua.load(); on = system.enabled('pfc200-opcua'); held = system.held('pfc200-opcua'); s = {}; m = mqtt.load()
+        if on and not held:
+            try: s = json.loads(system.read(opcua.STATE, '{}'))
+            except ValueError: pass
+        cert = opcua.describe(opcua.CRT) if os.path.exists(opcua.CRT) else None
+        if cert: cert['missing'] = [i for i in broker.names()[1] if i not in cert['names']]
+        return {'on': on, 'held': held, 'state': s, 'config': {k: v for k, v in c.items() if k != 'users'}, 'users': sorted(c['users']), 'certificate': cert, 'clients': opcua.Clients.list(), 'installed': os.path.exists(opcua.SERVER),
+                'prefix': '/'.join(x for x in (m['base'], mqtt.node_name(m)) if x)}
+    async def get_opcua(self, r):
+        d = await asyncio.to_thread(self.opcua_status); io = await self.iod(op='status'); d['writer'] = io.get('writer'); d['modules'] = [{'pos': m['pos'], 'type': m['type'], 'ins': len(m['ins']), 'outs': len(m['outs'])} for m in nodeio.modules(io)]
+        return web.json_response(d)
+    async def post_opcua(self, r):
+        a = r.match_info['action']; again = True
+        if a == 'client_add': await asyncio.to_thread(opcua.Clients.add, await r.read()); return await self.get_opcua(r)      # the raw file
+        q = await r.json(); on = await asyncio.to_thread(system.enabled, 'pfc200-opcua')
+        if a == 'config':
+            await asyncio.to_thread(opcua.configure, q); c = opcua.load(); on = bool(q.get('on', on))
+            if on and c['anonymous'] == 'no' and not c['users']: raise ValueError('add a user first, or allow access without a login')
+            await self.iod(op='config', set={'opcua': on})
+        elif a == 'user': await asyncio.to_thread(opcua.set_user, str(q['name']), str(q['password']))
+        elif a == 'user_delete': await asyncio.to_thread(opcua.delete_user, str(q['name']))
+        elif a == 'certificate': await asyncio.to_thread(opcua.certificate)
+        elif a == 'client_trust': opcua.Clients.trust(str(q['id'])); again = False
+        elif a == 'client_forget': opcua.Clients.forget(str(q['id']))        # the restart also ends its open connection
+        else: raise web.HTTPNotFound()
+        if (again and on) or a == 'config': await asyncio.to_thread(system.switch, 'pfc200-opcua', on, opcua.STATE, lambda s: s.get('running') or s.get('error'))
+        return await self.get_opcua(r)
+    async def get_opcuacert(self, r):
+        if not os.path.exists(opcua.CRT): raise ValueError('there is no certificate yet')
+        pem = system.read(opcua.CRT); der = base64.b64decode(''.join(pem.split('-----')[2].split()))
+        return web.Response(body=der, content_type='application/pkix-cert', headers={'Content-Disposition': f'attachment; filename="{system.read("/proc/sys/kernel/hostname")}-opcua.der"'})
 
     # --- Mosquitto broker
     async def get_broker(self, r): return web.json_response(await asyncio.to_thread(broker.status))
@@ -491,10 +525,10 @@ class Server:
         a.add_get('/', self.index); a.add_static('/static/', STATIC)
         for path, fn in {'session': self.get_session, 'status': self.get_status, 'history': self.get_history, 'io': self.get_io, 'logs': self.get_logs, 'logs/settings': self.get_logset,
                          'logs/file': self.get_logfile, 'storage': self.get_storage, 'storage/folders': self.get_folders, 'storage/backup': self.get_backup, 'settings': self.get_settings,
-                         'mqtt': self.get_mqtt, 'mqtt/client': self.get_mqttclient, 'broker': self.get_broker, 'broker/cert': self.get_brokercert, 'timezones': self.get_timezones, 'logo': self.get_logo, 'shell': self.get_shell}.items(): a.add_get('/api/' + path, fn)
+                         'mqtt': self.get_mqtt, 'mqtt/client': self.get_mqttclient, 'panel': self.get_panel, 'eip/scanner': self.get_scanner, 'opcua': self.get_opcua, 'opcua/cert': self.get_opcuacert, 'broker': self.get_broker, 'broker/cert': self.get_brokercert, 'timezones': self.get_timezones, 'logo': self.get_logo, 'shell': self.get_shell}.items(): a.add_get('/api/' + path, fn)
         for path, fn in {'setup': self.post_setup, 'login': self.post_login, 'logout': self.post_logout, 'password': self.post_password, 'io/{action}': self.post_io, 'client': self.post_client,
                          'logs/settings': self.post_logset, 'storage/copy': self.post_copy, 'settings/{what}': self.post_settings, 'network': self.post_network, 'network/confirm': self.post_confirm,
-                         'logo': self.post_logo, 'power': self.post_power, 'mqtt': self.post_mqtt, 'broker/{action}': self.post_broker}.items(): a.add_post('/api/' + path, fn)
+                         'logo': self.post_logo, 'power': self.post_power, 'mqtt': self.post_mqtt, 'opcua/{action}': self.post_opcua, 'broker/{action}': self.post_broker}.items(): a.add_post('/api/' + path, fn)
         a.add_delete('/api/logo', self.delete_logo)
         self.runner = web.AppRunner(app, access_log=None, handler_cancellation=True); await self.runner.setup(); await web.TCPSite(self.runner, None, PORT, shutdown_timeout=1).start()
         try: await self.listen_https()

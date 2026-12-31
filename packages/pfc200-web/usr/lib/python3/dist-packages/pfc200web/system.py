@@ -71,6 +71,21 @@ def ports():
     return sorted(rows.values(), key=lambda r: (r['local'], r['port'], r['proto']))
 
 
+# Services that are switched in the web page, and that the RUN/STOP switch may hold back
+HELD = os.environ.get('PFC200_PANEL_RUN', '/run/pfc200-panel')
+def held(unit): return os.path.exists(f'{HELD}/stopped-{unit}')
+def enabled(unit): return run('systemctl', 'is-enabled', unit, check=False).strip() == 'enabled'
+def switch(unit, on, state, ready):
+    """Start or stop for good. Waits until the state file of the service says that it is ready or why not"""
+    run('systemctl', '--no-reload', 'enable' if on else 'disable', unit); run('systemctl', 'stop', unit, timeout=60)
+    if held(unit): write(f'{HELD}/stopped-{unit}', 'active' if on else ''); return
+    if not on: return
+    if os.path.exists(state): os.unlink(state)
+    run('systemctl', 'reset-failed', unit, check=False); run('systemctl', 'restart', unit, timeout=60)
+    for _ in range(40):
+        time.sleep(0.5); s = json.loads(read(state, '{}') or '{}')
+        if ready(s): break
+
 def failed_units():
     return [l.split()[0] for l in run('systemctl', 'list-units', '--failed', '--no-legend', '--plain', check=False).splitlines() if l.strip()]
 
@@ -124,6 +139,8 @@ def health(now, io, disk_name):
     elif io['running']: n = len(io['modules']); r.append(('I/O modules', 'good', f'{n} module{"s" * (n != 1)}, bus running'))
     else: r.append(('I/O modules', 'critical', io['error'] or 'bus stopped'))
     if io.get('modbus', {}).get('error'): r.append(('Modbus server', 'critical', io['modbus']['error']))
+    if io.get('eip', {}).get('error'): r.append(('EtherNet/IP', 'critical', io['eip']['error']))
+    if 'outputs' in io.get('panel', {}).get('switch', {}).get('blocked', []): r.append(('RUN/STOP', 'warning', 'STOP, outputs are held off'))
     c = cache(30, clock); ok = c.get('NTPSynchronized') == 'yes'
     r.append(('Clock', 'good' if ok or c.get('NTP') == 'no' else 'warning', 'synchronised' if ok else 'set by hand' if c.get('NTP') == 'no' else 'not synchronised yet'))
     return [dict(zip(('name', 'state', 'text'), x)) for x in r]

@@ -1,0 +1,15 @@
+[Unit]
+Description=I/O modules, front panel and controller state by OPC UA
+After=network.target pfc200-iod.service
+# the RUN/STOP switch can hold this back
+ConditionPathExists=!/run/pfc200-panel/stopped-pfc200-opcua
+
+[Service]
+ExecStart=/usr/bin/python3 -I -m pfc200web.opcua
+Restart=always
+RestartSec=5
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

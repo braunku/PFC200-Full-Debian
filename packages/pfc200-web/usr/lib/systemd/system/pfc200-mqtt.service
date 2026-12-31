@@ -1,6 +1,8 @@
 [Unit]
 Description=I/O modules and controller state by MQTT
 After=network-online.target pfc200-iod.service mosquitto.service
+# the RUN/STOP switch can hold this back
+ConditionPathExists=!/run/pfc200-panel/stopped-pfc200-mqtt
 
 [Service]
 ExecStart=/usr/bin/python3 -I -m pfc200web.mqtt

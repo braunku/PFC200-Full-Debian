@@ -1,5 +1,5 @@
 #!/bin/sh
 set -e
-[ ! -d /run/systemd/system ] || [ "$1" != remove ] || systemctl disable --now pfc200-mqtt >/dev/null 2>&1 || true
+[ ! -d /run/systemd/system ] || [ "$1" != remove ] || systemctl disable --now pfc200-mqtt pfc200-opcua >/dev/null 2>&1 || true
 [ ! -d /run/systemd/system ] || systemctl stop pfc200-web || true
 find /usr/lib/python3/dist-packages/pfc200web -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
