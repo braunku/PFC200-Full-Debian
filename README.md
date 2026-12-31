@@ -52,5 +52,6 @@ image or the apt repository. Copy `XE164L1.bin` to `XE164L3.bin` from `/etc/spec
 What outputs do when the controlling program stops is untested. Restarting the service resets the bus.
 
 ## Licences
+This project is licensed under the GNU General Public License, version 2 only (GPL-2.0-only); see [LICENSE](LICENSE).
 Kernel patches 1 to 6, 8 and 9 are derived from WAGO's published GPL-2.0 kernel (`w05.08.01`); all kernel patches are GPL-2.0.
 Debian packages keep their own licences. No WAGO binaries are included.
