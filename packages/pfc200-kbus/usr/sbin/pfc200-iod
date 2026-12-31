@@ -2,14 +2,17 @@
 """pfc200-iod: owns the I/O module bus, keeps it cycling, and shares the process image.
 
 Clients: a JSON socket for local programs (/run/pfc200-iod.sock) and, when switched on, a Modbus TCP
-server that looks like a WAGO 750 Ethernet coupler. --simulate FILE runs without hardware."""
-import asyncio, glob, json, os, signal, struct, subprocess, sys, threading, time
+and/or RTU server that looks like a WAGO 750 coupler. Only one party writes outputs: manual mode first,
+then Modbus when it is on, otherwise MQTT. --simulate FILE runs without hardware."""
+import asyncio, fcntl, glob, json, os, signal, struct, subprocess, sys, termios, threading, time
 import kbus, kbus_map
 
-VERSION = (1, 1)
+VERSION = (1, 2)
 SOCKET = os.environ.get('PFC200_IOD_SOCKET', '/run/pfc200-iod.sock')
 CONFIG = os.environ.get('PFC200_IOD_CONFIG', '/etc/pfc200/io.json')
-DEFAULTS = {'modbus': False, 'port': 502, 'cycle_ms': 10, 'item': 8212, 'max_clients': 10,
+SERIAL = os.environ.get('PFC200_SERIAL', '/dev/ttyS1')
+BAUDS = (1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200)
+DEFAULTS = {'modbus': False, 'port': 502, 'rtu': False, 'unit': 1, 'baud': 9600, 'parity': 'E', 'stop': 1, 'cycle_ms': 10, 'item': 8212, 'max_clients': 10,
             'watchdog': {'time': 0, 'mask': 0, 'mask2': 0, 'close': 0}}
 MANUAL_TIMEOUT = 15
 
@@ -305,6 +308,70 @@ class Coupler:
         raise Fault(1)
 
 
+def crc(d):
+    c = 0xffff
+    for b in d:
+        c ^= b
+        for _ in range(8): c = c >> 1 ^ 0xa001 if c & 1 else c >> 1
+    return struct.pack('<H', c)
+
+
+class Rtu:
+    """Modbus RTU slave on the RS-232/485 port."""
+    LENGTH = {1: 8, 2: 8, 3: 8, 4: 8, 5: 8, 6: 8, 11: 4, 22: 10}
+
+    def __init__(self, daemon):
+        c = daemon.config; self.d, self.unit, self.buf = daemon, c['unit'], b''
+        self.requests = self.last = 0; self.errors = 0; self.timer = None
+        self.gap = max(0.002, 3.5 * 11 / c['baud'])
+        self.fd = os.open(SERIAL, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK | os.O_CLOEXEC)
+        try:
+            fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            speed = getattr(termios, f'B{c["baud"]}'); m = termios.CS8 | termios.CREAD | termios.CLOCAL
+            if c['parity'] != 'N': m |= termios.PARENB | (termios.PARODD if c['parity'] == 'O' else 0)
+            if c['stop'] == 2: m |= termios.CSTOPB
+            termios.tcsetattr(self.fd, termios.TCSANOW, [0, 0, m, 0, speed, speed, [0] * 32]); termios.tcflush(self.fd, termios.TCIOFLUSH)
+        except BaseException: os.close(self.fd); raise
+        daemon.loop.add_reader(self.fd, self.readable)
+
+    def close(self):
+        if self.timer: self.timer.cancel()
+        self.d.loop.remove_reader(self.fd); os.close(self.fd)
+
+    def readable(self):
+        try: b = os.read(self.fd, 512)
+        except BlockingIOError: return
+        except OSError as e: print('modbus rtu:', e, flush=True); self.d.loop.remove_reader(self.fd); return
+        self.buf = (self.buf + b)[-600:]
+        if self.timer: self.timer.cancel()
+        self.timer = self.d.loop.call_later(self.gap + 0.05, self.idle); self.scan()
+
+    def idle(self):
+        if self.buf: self.errors += 1
+        self.buf = b''
+
+    def scan(self):
+        """Find a complete request for this unit. Other units' traffic may be in front of it."""
+        b = self.buf
+        for i in range(len(b) - 3):
+            if b[i] not in (self.unit, 0): continue
+            fc = b[i + 1]; n = self.LENGTH.get(fc)
+            if fc in (15, 16) and len(b) > i + 6: n = 9 + b[i + 6]
+            elif fc == 23 and len(b) > i + 10: n = 13 + b[i + 10]
+            elif n is None and fc not in (15, 16, 23): n = len(b) - i     # unknown function: whatever has arrived
+            if n and len(b) >= i + n and crc(b[i:i + n - 2]) == b[i + n - 2:i + n]:
+                self.buf = b''; self.timer.cancel(); self.answer(b[i], b[i + 1:i + n - 2]); return
+
+    def answer(self, unit, pdu):
+        self.requests += 1; self.last = time.time(); a = self.d.coupler.request(pdu)
+        if unit == 0: return                        # broadcast
+        a = bytes([unit]) + a; a += crc(a)
+        def send():
+            try: os.write(self.fd, a)
+            except OSError as e: print('modbus rtu:', e, flush=True)
+        self.d.loop.call_later(self.gap, send)
+
+
 class Daemon:
     def __init__(self, simulate):
         self.config = json.loads(json.dumps(DEFAULTS))
@@ -312,6 +379,8 @@ class Daemon:
         except FileNotFoundError: pass
         except (OSError, ValueError) as e: print('settings unreadable, using defaults:', e, flush=True)
         self.manual, self.manual_until, self.clients, self.server, self.server_error = None, 0, {}, None, None
+        self.rtu, self.rtu_error = None, None
+        self.mqtt, self.mqtt_until = False, 0       # MQTT has set outputs; they go off when the lease ends
         self.bus = Bus(self.config, simulate); self.coupler = Coupler(self)
 
     def save(self):
@@ -338,23 +407,45 @@ class Daemon:
     def drop_clients(self):
         for w in list(self.clients): w.close()
 
-    async def apply(self):
-        if self.server: self.server.close(); self.drop_clients(); self.server = None
-        self.server_error = None; self.coupler.state = 0
-        if self.config['modbus']:
-            try: self.server = await asyncio.start_server(self.modbus, None, self.config['port'])
-            except OSError as e: self.server_error = e.strerror or str(e); print('modbus:', self.server_error, flush=True)
+    def modbus_on(self): return self.config['modbus'] or self.config['rtu']
+
+    async def apply(self, was_on, tcp=True, rtu=True):
+        """Open and close the Modbus servers as configured; tcp and rtu tell which settings changed."""
+        if was_on != self.modbus_on(): self.clear()         # somebody else writes from now on
+        self.coupler.state = 0
+        if tcp:
+            if self.server: self.server.close(); self.drop_clients(); self.server = None
+            self.server_error = None
+            if self.config['modbus']:
+                try: self.server = await asyncio.start_server(self.modbus, None, self.config['port'])
+                except OSError as e: self.server_error = e.strerror or str(e); print('modbus tcp:', self.server_error, flush=True)
+        if rtu:
+            if self.rtu: self.rtu.close(); self.rtu = None
+            self.rtu_error = None
+            if self.config['rtu']:
+                try: self.rtu = Rtu(self)
+                except (OSError, termios.error) as e:
+                    self.rtu_error = 'the serial port is in use' if isinstance(e, BlockingIOError) else getattr(e, 'strerror', None) or str(e); print('modbus rtu:', self.rtu_error, flush=True)
+
+    def clear(self):
+        with self.bus.lock:
+            if self.bus.bus: self.bus.bus.clear()
+        self.mqtt = False
 
     async def tick(self):
         while True:
             await asyncio.sleep(0.05)
             if self.coupler.check() and self.coupler.close: self.drop_clients()
+            if self.mqtt and time.monotonic() > self.mqtt_until:
+                print('mqtt: connection lost, outputs off', flush=True)
+                if self.manual: self.mqtt = False
+                else: self.clear()
             if self.manual and time.monotonic() > self.manual_until: print('manual mode: browser gone, outputs off', flush=True); self.end_manual()
 
     def end_manual(self):
         with self.bus.lock:
             if self.bus.bus: self.bus.bus.clear()
-            self.manual = None
+            self.manual, self.mqtt = None, False
 
     # --- local socket: one JSON object per line
     async def local(self, reader, writer):
@@ -368,7 +459,9 @@ class Daemon:
 
     async def command(self, q):
         op = q['op']
-        if op == 'status': return self.status()
+        if op == 'status':
+            if 'lease' in q: self.mqtt_until = float('inf') if q['lease'] is None else time.monotonic() + q['lease']
+            return self.status()
         if op == 'rescan': self.bus.rescan = True; return {}
         if op == 'config':
             c = q['set']; new = dict(self.config)
@@ -376,9 +469,15 @@ class Daemon:
                 if k in c:
                     if not isinstance(c[k], int) or not lo <= c[k] <= hi: raise ValueError(f'{k} must be {lo} to {hi}')
                     new[k] = c[k]
-            if 'modbus' in c: new['modbus'] = bool(c['modbus'])
-            restart = any(new[k] != self.config[k] for k in ('modbus', 'port')); self.config.update(new); self.save()
-            if restart: await self.apply()
+            for k in ('modbus', 'rtu'):
+                if k in c: new[k] = bool(c[k])
+            for k, ok in (('baud', BAUDS), ('parity', ('N', 'E', 'O')), ('stop', (1, 2)), ('unit', range(1, 248))):
+                if k in c:
+                    if c[k] not in ok: raise ValueError(f'{k}: this value is not possible')
+                    new[k] = c[k]
+            was = self.modbus_on(); changed = {k for k in new if new[k] != self.config[k]}; self.config.update(new); self.save()
+            tcp, rtu = bool(changed & {'modbus', 'port'}), bool(changed & {'rtu', 'unit', 'baud', 'parity', 'stop'})
+            if tcp or rtu: await self.apply(was, tcp, rtu)
             return self.status()
         if op == 'manual':          # start, or keep alive
             if self.manual and self.manual != q['id']: raise ValueError('manual mode is already used in another browser window')
@@ -399,6 +498,18 @@ class Daemon:
                 elif 0 <= v <= 0xffff: self.bus.bus.set_word(int(q['word']), v)
                 else: raise ValueError('value must be 0 to 65535')
             return {}
+        if op == 'mqtt_write':
+            if self.manual: raise ValueError('manual mode is on')
+            if self.modbus_on(): raise ValueError('the Modbus server is on, MQTT can only read')
+            if time.monotonic() > self.mqtt_until: raise ValueError('no MQTT connection')
+            with self.bus.lock:
+                b = self.bus.bus
+                if not b: raise ValueError('the module bus is not running')
+                for i in q['items']:        # check everything before changing anything
+                    if 'bit' in i and not 0 <= i['bit'] < b.out_bits - b.out_first or 'word' in i and not 0 <= i['word'] < b.out_first // 16 or not 0 <= int(i['value']) <= 0xffff: raise ValueError('no such output')
+                for i in q['items']: b.set_bit(i['bit'], i['value']) if 'bit' in i else b.set_word(i['word'], int(i['value']))
+                self.mqtt = True
+            return {}
         raise ValueError('unknown operation')
 
     def status(self):
@@ -406,6 +517,8 @@ class Daemon:
         r = {'version': '%d.%d' % VERSION, 'simulated': bool(b.simulate), 'running': bool(b.bus), 'error': b.error, 'code': b.code,
              'cycles': b.cycles, 'failures': b.failures, 'scan_time': b.scan_time, 'longest_ms': round(b.longest * 1000, 1),
              'manual': self.manual, 'config': {k: v for k, v in self.config.items() if k != 'watchdog'}, 'modules': [],
+             'writer': 'manual' if self.manual else 'modbus' if self.modbus_on() else 'mqtt',
+             'rtu': {'listening': bool(self.rtu), 'error': self.rtu_error, 'requests': self.rtu.requests if self.rtu else 0, 'errors': self.rtu.errors if self.rtu else 0, 'last': self.rtu.last if self.rtu else 0},
              'modbus': {'listening': bool(self.server), 'error': self.server_error, 'requests': c.requests,
                         'clients': list(self.clients.values()), 'watchdog': {'time': c.time, 'state': c.state, 'least': c.least}}}
         with b.lock:
@@ -422,7 +535,7 @@ class Daemon:
         self.bus.start()
         if os.path.exists(SOCKET): os.unlink(SOCKET)
         old = os.umask(0o177); await asyncio.start_unix_server(self.local, SOCKET); os.umask(old)
-        await self.apply(); ticker = asyncio.create_task(self.tick())
+        await self.apply(self.modbus_on()); ticker = asyncio.create_task(self.tick())
         await done.wait()
         self.bus.stop = True; self.bus.join(3); os.unlink(SOCKET)
 

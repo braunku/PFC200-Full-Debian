@@ -1,11 +1,11 @@
 #!/usr/bin/python3
 """Runs the I/O service with simulated modules and checks the Modbus server and manual mode. No hardware needed."""
-import json, os, socket, struct, subprocess, sys, tempfile, time
+import json, os, pty, select, tty, socket, struct, subprocess, sys, tempfile, time
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); K = f'{R}/packages/pfc200-kbus'
-T = tempfile.mkdtemp(); PORT = 15502; bad = 0
+T = tempfile.mkdtemp(); ptm, pts = pty.openpty(); tty.setraw(pts); tty.setraw(ptm); PORT = 15502; bad = 0
 json.dump({'modbus': True, 'port': PORT}, open(f'{T}/io.json', 'w'))
 p = subprocess.Popen([sys.executable, f'{K}/usr/sbin/pfc200-iod', '--simulate', f'{R}/test/data/modules.json'],
-                     env={**os.environ, 'PYTHONPATH': f'{K}/usr/lib/python3/dist-packages', 'PFC200_IOD_SOCKET': f'{T}/s', 'PFC200_IOD_CONFIG': f'{T}/io.json', 'PYTHONDONTWRITEBYTECODE': '1'})
+                     env={**os.environ, 'PYTHONPATH': f'{K}/usr/lib/python3/dist-packages', 'PFC200_IOD_SOCKET': f'{T}/s', 'PFC200_IOD_CONFIG': f'{T}/io.json', 'PFC200_SERIAL': os.ttyname(pts), 'PYTHONDONTWRITEBYTECODE': '1'})
 
 def check(name, got, want):
     global bad; ok = got == want; bad += not ok
@@ -62,7 +62,31 @@ try:
     check('Modbus write refused', m(6, 0, 1).hex(), '8606'); api(op='write', id='a', bit=11, value=1); api(op='write', id='a', word=1, value=500)
     check('manual values', m.regs(0x200, 3), [7, 500, 0x0800]); api(op='manual_end', id='a'); check('manual off clears outputs', m.regs(0x200, 3), [0, 0, 0])
     m(6, 0, 9); m(6, 0x2040, 0x55aa); time.sleep(1); m = M(); check('reset clears outputs', m.regs(0x200, 1), [0])
-    api(op='config', set={'modbus': False}); time.sleep(0.2)
+    # Modbus RTU next to TCP, on a pseudo terminal
+    def crc(d):
+        c = 0xffff
+        for b in d:
+            c ^= b
+            for _ in range(8): c = c >> 1 ^ 0xa001 if c & 1 else c >> 1
+        return struct.pack('<H', c)
+    def rtu(h, unit=3, wait=0.3, before=b'', split=0):
+        d = bytes([unit]) + bytes.fromhex(h); d = before + d + crc(d)
+        if split: os.write(ptm, d[:split]); time.sleep(0.02)
+        os.write(ptm, d[split:]); r = b''
+        while select.select([ptm], [], [], wait)[0]: r += os.read(ptm, 300)
+        return r[1:-2].hex() if r and crc(r[:-2]) == r[-2:] else r.hex()
+    s = api(op='config', set={'rtu': True, 'unit': 3}); check('RTU on, TCP stays on', (s['rtu']['listening'], s['modbus']['listening'], s['rtu']['error']), (True, True, None))
+    m = M(); m(6, 0x200, 0x55)
+    check('RTU FC3', rtu('0302000001'), '03020055'); check('RTU FC16', rtu('10020000010200aa'), '1002000001'); check('RTU FC23 in two pieces', rtu('17020000010200000102 0042', split=7), '17020042')
+    check('RTU other unit: silence', rtu('0302000001', unit=4), ''); check('RTU after other units\' traffic', rtu('0302000001', before=bytes.fromhex('04030200aa1122')), '03020042')
+    check('RTU broadcast writes, no answer', (rtu('0602000007', unit=0), m.regs(0x200, 1)), ('', [7])); check('RTU exception', rtu('03ff000001'), '8302'); check('RTU unknown function', rtu('07'), '8701')
+    # MQTT may write only when Modbus is off
+    api(op='status', lease=5); check('MQTT refused while Modbus is on', 'Modbus' in api(op='mqtt_write', items=[{'bit': 0, 'value': 1}]).get('error', ''), True)
+    api(op='config', set={'modbus': False}); check('RTU alone still blocks MQTT', 'error' in api(op='mqtt_write', items=[{'bit': 0, 'value': 1}]), True); check('output kept, RTU is still on', api(op='status')['image']['out'][:4], '0700')
+    api(op='config', set={'rtu': False}); check('Modbus off clears outputs', int(api(op='status')['image']['out'], 16), 0)
+    api(op='status', lease=0.6); check('MQTT write', api(op='mqtt_write', items=[{'bit': 1, 'value': True}, {'word': 0, 'value': 300}]), {}); check('MQTT result', api(op='status')['image']['out'], '2c0100000200')
+    check('MQTT bad item changes nothing', ('error' in api(op='mqtt_write', items=[{'bit': 0, 'value': 1}, {'bit': 99, 'value': 1}]), api(op='status')['image']['out']), (True, '2c0100000200'))
+    time.sleep(0.9); check('MQTT connection lost: outputs off', int(api(op='status')['image']['out'], 16), 0)
     try: M(); check('server off', 'connected', 'refused')
     except OSError: check('server off', 1, 1)
     check('setting saved', json.load(open(f'{T}/io.json'))['modbus'], False)
