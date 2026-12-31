@@ -1,0 +1,16 @@
+#!/bin/sh
+# pfc200-led NAME off|red|green|orange   (names: sys run io ms ns usr u1..u7)
+set -eu
+[ $# = 2 ] || { sed -n 2p "$0"; exit 2; }
+case $2 in off) r=0 g=0;; red) r=1 g=0;; green) r=0 g=1;; orange) r=1 g=1;; *) sed -n 2p "$0"; exit 2;; esac
+set_led() {
+	for d in /sys/class/leds/"$1" /sys/class/leds/*:"$1"; do
+		[ -e "$d/brightness" ] || continue
+		echo none > "$d/trigger"
+		if [ "$2" = 1 ]; then cat "$d/max_brightness"; else echo 0; fi > "$d/brightness"
+		return
+	done
+	echo "pfc200-led: no LED $1" >&2; return 1
+}
+[ "$1" != sys ] || set_led sys-over-red 0 || true
+set_led "$1-red" $r; set_led "$1-green" $g

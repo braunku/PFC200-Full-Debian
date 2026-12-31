@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ] && [ -z "$2" ]; then
+	systemctl enable pfc200-firstboot pfc200-mac pfc200-serial pfc200-led-ready systemd-networkd >/dev/null 2>&1 || true
+fi

@@ -1,0 +1,11 @@
+#!/usr/bin/python3 -I
+"""Give ethX2 its own factory MAC. The bootloader passes only the first one to Linux.
+Offset from barebox arch/arm/dts/eepromparts.dtsi (ethaddr2: 0x206, 6 bytes)."""
+import glob, subprocess, sys
+f = glob.glob('/sys/bus/i2c/devices/*-0054/eeprom')
+if not f: sys.exit('EEPROM not found, ethX2 keeps the address of ethX1')
+with open(f[0], 'rb') as e:
+    e.seek(0x206); m = e.read(6)
+if len(m) != 6 or m[0] & 1 or m in (b'\0' * 6, b'\xff' * 6):
+    sys.exit('no valid second MAC in the EEPROM, ethX2 keeps the address of ethX1')
+subprocess.run(['ip', 'link', 'set', 'dev', 'ethX2', 'address', ':'.join(f'{b:02x}' for b in m)], check=True)

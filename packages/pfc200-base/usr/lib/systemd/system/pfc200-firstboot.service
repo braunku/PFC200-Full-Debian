@@ -1,0 +1,16 @@
+[Unit]
+Description=PFC200 first-boot setup
+ConditionPathExists=!/var/lib/pfc200/firstboot-done
+DefaultDependencies=no
+After=local-fs.target systemd-udevd.service systemd-remount-fs.service
+Wants=network-pre.target
+Before=network-pre.target systemd-networkd.service ssh.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/pfc200-firstboot
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+[Match]
+Name=ethX1
+
+[Network]
+DHCP=yes
+
+[Link]
+RequiredForOnline=no
+
+[DHCPv4]
+ClientIdentifier=mac
+RouteMetric=100

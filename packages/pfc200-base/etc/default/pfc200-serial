@@ -1,0 +1,2 @@
+# Mode of the RS-232/485 connector (/dev/ttyS1) set at boot: rs232 or rs485
+MODE=rs232

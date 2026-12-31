@@ -1,0 +1,41 @@
+#!/bin/sh
+# Runs once: optional settings from the card's FAT partition, host keys, hostname, resize.
+set -u
+log() { echo "pfc200-firstboot: $*"; }
+rootdev=$(findmnt -no SOURCE /)
+
+# pfc200.conf is parsed, never executed.
+conf=$(mktemp -d /run/pfc200.XXXXXX)
+get() { sed -n "s/^$1=//p" "$conf/pfc200.conf" 2>/dev/null | tr -d '\r"' | tail -n1; }
+mounted=
+if [ "$rootdev" = /dev/mmcblk0p2 ] && mount -t vfat -o ro /dev/mmcblk0p1 "$conf"; then mounted=1; fi
+
+host=$(get HOSTNAME)
+case $host in ''|*[!a-zA-Z0-9-]*|-*)
+	host=pfc200-$(tr -d : < /sys/class/net/eth0/address 2>/dev/null | tail -c 7); host=${host%-};; esac
+echo "$host" > /etc/hostname; hostname "$host"
+grep -q '^127\.0\.1\.1' /etc/hosts && sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$host/" /etc/hosts || printf '127.0.1.1\t%s\n' "$host" >> /etc/hosts
+log "hostname $host"
+
+for n in 1 2; do
+	a=$(get "X${n}_ADDRESS"); g=$(get "X${n}_GATEWAY"); d=$(get "X${n}_DNS")
+	case $a in ''|dhcp) continue;; *[!0-9./]*) log "X${n}_ADDRESS not understood, using DHCP"; continue;; */*) ;; *) log "X${n}_ADDRESS needs /prefix, using DHCP"; continue;; esac
+	{ printf '[Match]\nName=ethX%s\n\n[Network]\nAddress=%s\n' "$n" "$a"
+	  case $g in ''|*[!0-9.]*) ;; *) echo "Gateway=$g";; esac
+	  case $d in ''|*[!0-9.]*) ;; *) echo "DNS=$d";; esac
+	  printf '\n[Link]\nRequiredForOnline=no\n'; } > "/etc/systemd/network/50-ethX$n.network"
+	log "X$n set to $a"
+done
+[ -z "$mounted" ] || umount "$conf"
+
+ssh-keygen -A || exit 1
+
+# Only ever touches the SD card's last partition, never the internal storage.
+if [ "$rootdev" = /dev/mmcblk0p2 ] && [ "$(ls -d /sys/block/mmcblk0/mmcblk0p* | wc -l)" = 2 ]; then
+	echo ', +' | sfdisk --no-reread --force -q -N 2 /dev/mmcblk0
+	partx -u -n 2 /dev/mmcblk0
+	resize2fs /dev/mmcblk0p2 && log "root filesystem resized" || log "resize failed, continuing"
+else
+	log "root is $rootdev, not resizing"
+fi
+mkdir -p /var/lib/pfc200 && touch /var/lib/pfc200/firstboot-done && sync

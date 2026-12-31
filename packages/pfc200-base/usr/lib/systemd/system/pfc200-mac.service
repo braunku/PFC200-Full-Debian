@@ -1,0 +1,14 @@
+[Unit]
+Description=Set the factory MAC address of port X2
+DefaultDependencies=no
+After=sys-subsystem-net-devices-ethX2.device local-fs.target
+Wants=sys-subsystem-net-devices-ethX2.device network-pre.target
+Before=network-pre.target systemd-networkd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/pfc200-mac
+
+[Install]
+WantedBy=multi-user.target

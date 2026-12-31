@@ -1,0 +1,10 @@
+# CPU side of the built-in switch: carries X1 and X2, has no address itself
+[Match]
+Name=eth0
+
+[Network]
+LinkLocalAddressing=no
+IPv6AcceptRA=no
+
+[Link]
+RequiredForOnline=no

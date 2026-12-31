@@ -1,0 +1,11 @@
+[Unit]
+Description=Set the RS-232/485 connector mode
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/etc/default/pfc200-serial
+ExecStart=/usr/sbin/pfc200-serial-mode $MODE
+
+[Install]
+WantedBy=multi-user.target

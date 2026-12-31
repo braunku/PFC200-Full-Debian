@@ -1,0 +1,9 @@
+Package: pfc200-base
+Version: 1.0
+Architecture: all
+Maintainer: PFC200 Jailbreak <root@localhost>
+Section: admin
+Priority: optional
+Depends: pfc200-boot, linux-image-pfc200, systemd, udev, openssh-server, python3, iproute2, fdisk, e2fsprogs, util-linux
+Description: board setup for the WAGO PFC200 G2 (750-8212)
+ First-boot setup, network, watchdog and LED configuration, RS-232/485 switch.

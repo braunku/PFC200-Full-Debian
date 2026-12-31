@@ -1,0 +1,12 @@
+[Unit]
+Description=Show "system up" on the SYS LED
+After=ssh.service pfc200-firstboot.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/pfc200-led sys green
+ExecStop=/usr/sbin/pfc200-led sys red
+
+[Install]
+WantedBy=multi-user.target

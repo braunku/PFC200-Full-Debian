@@ -1,0 +1,32 @@
+#!/bin/sh
+# Write the barebox entry for the newest installed kernel. barebox only reads
+# PFC-750-821x-000c.conf; the .previous file is for falling back by hand.
+set -eu
+. /etc/default/pfc200-boot
+NAME=PFC-750-821x-000c
+DTB=am335x-pfc-750_8212.dtb
+write_entry() { # version target
+	t="$2.new"
+	cat > "$t" <<E
+title      Debian (Linux $1)
+version    $1
+options    $CMDLINE
+linux      ../../../../boot/vmlinuz-$1
+devicetree ../../../../usr/lib/linux-image-$1/$DTB
+E
+	sync "$t"; mv "$t" "$2"
+}
+found=
+for k in $(ls -1 /boot/vmlinuz-*-pfc200 2>/dev/null | sort -rV); do
+	v=${k#/boot/vmlinuz-}
+	[ -s "/usr/lib/linux-image-$v/$DTB" ] && [ -d "/usr/lib/modules/$v" ] || continue
+	found="$found $v"
+done
+set -- $found
+[ $# -gt 0 ] || { echo "pfc200-update-boot: no usable kernel, entry left alone" >&2; exit 0; }
+mkdir -p "$ENTRY_DIR"
+write_entry "$1" "$ENTRY_DIR/$NAME.conf"
+if [ $# -gt 1 ]; then write_entry "$2" "$ENTRY_DIR/$NAME.previous"; else rm -f "${ENTRY_DIR:?}/${NAME:?}.previous"; fi
+# barebox reads ext4 without replaying the journal
+sync; sync -f "$ENTRY_DIR"
+echo "pfc200-update-boot: next boot uses $1${2:+ (previous: $2)}"
