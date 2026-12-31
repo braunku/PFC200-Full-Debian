@@ -21,9 +21,9 @@ t "6 serial console" s 'systemctl is-active serial-getty@ttyS0'
 t "6 SD card is root" s 'findmnt -no SOURCE / | grep -q mmcblk0p2'
 t "6 internal storage readable" dd if=/dev/mmcblk1 of=/dev/null bs=1M count=4
 t "6 RTC readable" hwclock -r
-t "6 RTC trim and driver" s 'cat /sys/class/rtc/rtc0/name | grep -qiE "rs5c|r2221"'
+t "6 battery-backed clock is rtc0" s 'cat /sys/class/rtc/rtc0/name | grep -qiE "rs5c|r2221"'
 t "6 SoC watchdog fed by systemd" s '[ "$(cat /sys/class/watchdog/watchdog0/state)" = active ] && systemctl show -p RuntimeWatchdogUSec | grep -q 20s'
-t "6 LEDs" s 'pfc200-led usr green && pfc200-led usr red && pfc200-led usr off'
+t "6 LEDs" s 'pfc200-led u7 green && pfc200-led u7 red && pfc200-led u7 off'
 t "6 RS-232 mode" s 'pfc200-serial-mode rs232 | grep -qx rs232'
 t "6 RS-485 mode" s 'pfc200-serial-mode rs485 | grep -qx rs485; r=$?; pfc200-serial-mode rs232; exit $r'
 t "7 first boot finished" test -e /var/lib/pfc200/firstboot-done
