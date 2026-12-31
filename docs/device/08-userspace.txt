@@ -1,0 +1,423 @@
+$ ps
+  PID TTY          TIME CMD
+    1 ?        00:00:00 init
+    2 ?        00:00:00 kthreadd
+    3 ?        00:00:00 pool_workqueue_release
+    4 ?        00:00:00 kworker/R-rcu_g
+    5 ?        00:00:00 kworker/R-rcu_p
+    6 ?        00:00:00 kworker/R-slub_
+    7 ?        00:00:00 kworker/R-netns
+   11 ?        00:00:01 kworker/u2:0-events_unbound
+   12 ?        00:00:00 kworker/R-mm_pe
+   13 ?        00:00:00 rcu_tasks_kthread
+   14 ?        00:00:00 rcu_tasks_rude_kthread
+   15 ?        00:00:00 rcu_tasks_trace_kthread
+   16 ?        00:00:00 ksoftirqd/0
+   17 ?        00:00:08 ktimers/0
+   18 ?        00:00:00 rcu_preempt
+   19 ?        00:00:00 rcub/0
+   20 ?        00:00:01 rcuc/0
+   21 ?        00:00:00 irq_work/0
+   22 ?        00:00:00 kdevtmpfs
+   23 ?        00:00:00 kworker/R-inet_
+   24 ?        00:00:00 oom_reaper
+   25 ?        00:00:00 kworker/u2:1-events_unbound
+   26 ?        00:00:00 kworker/R-write
+   27 ?        00:00:00 kworker/R-kinte
+   28 ?        00:00:00 kworker/R-kbloc
+   29 ?        00:00:00 kworker/u2:2-flush-179:0
+   30 ?        00:00:00 watchdogd
+   32 ?        00:00:00 kworker/R-rpcio
+   33 ?        00:00:00 kworker/R-xprti
+   34 ?        00:00:00 kswapd0
+   35 ?        00:00:00 kworker/R-nfsio
+   36 ?        00:00:00 kworker/R-kthro
+   37 ?        00:00:00 kworker/R-uas
+   38 ?        00:00:00 kworker/R-mld
+   39 ?        00:00:00 kworker/R-ipv6_
+   40 ?        00:00:00 kworker/R-dsa_o
+   41 ?        00:00:00 kworker/u3:0
+   42 ?        00:00:00 kworker/R-krxrp
+   47 ?        00:00:24 kworker/0:4-events_power_efficient
+   48 ?        00:00:00 irq/23-4804c000.gpio
+   49 ?        00:00:00 irq/24-48080000.elm
+   50 ?        00:00:00 irq/26-481ac000.gpio
+   51 ?        00:00:00 irq/27-481ae000.gpio
+   52 ?        00:00:00 irq/28-48310000.rng
+   53 ?        00:00:00 hwrng
+   55 ?        00:00:01 irq/29-4a100000.switch
+   56 ?        00:00:00 irq/30-4a100000.switch
+   57 ?        00:00:00 irq/31-4a100000.switch
+   58 ?        00:00:00 irq/32-49000000.dma_ccint
+   59 ?        00:00:00 irq/33-49000000.dma_ccerrint
+   60 ?        00:00:00 irq/34-gpmc
+   61 ?        00:00:00 irq/35-53100000.sham
+   62 ?        00:00:00 53100000.sham-engine
+   63 ?        00:00:00 53500000.aes-engine
+   64 ?        00:00:00 irq/17-44e07000.gpio
+   65 ?        00:00:00 irq/38-44e0b000.i2c
+   66 ?        00:00:00 irq/40-tps65218
+   67 ?        00:00:00 kworker/R-OMAP 
+   68 ?        00:00:00 irq/42-48030000.spi
+   69 ?        00:00:00 spi0
+   70 ?        00:00:00 irq/43-kbus
+   71 ?        00:00:00 kworker/R-sdhci
+   75 ?        00:00:00 kworker/R-sdhci
+   76 ?        00:00:00 irq/44-mmc0
+   79 ?        00:00:00 irq/44-s-mmc0
+   80 ?        00:00:00 irq/45-mmc1
+   81 ?        00:00:00 irq/45-s-mmc1
+   82 ?        00:00:00 irq/46-48060000.mmc cd
+   83 ?        00:00:00 kworker/R-mmc_c
+   85 ?        00:00:00 dsa0:0_xmit
+   88 ?        00:00:00 kworker/gpio-keys
+   89 ?        00:00:00 irq/47-RUN
+   90 ?        00:00:00 irq/48-STOP
+   91 ?        00:00:00 irq/49-RESET
+   92 ?        00:00:00 irq/50-RESET_ALL
+   93 ?        00:00:00 kworker/0:2H-mmc_complete
+   94 ?        00:00:00 jbd2/mmcblk1p7-8
+   95 ?        00:00:00 kworker/R-ext4-
+  121 ?        00:00:00 udevd
+  263 ?        00:00:00 udevd
+  731 ?        00:00:00 omsd
+  749 ?        00:00:00 crond
+  760 ?        00:00:00 syslog-ng
+  762 ?        00:00:02 syslog-ng
+  768 ?        00:00:00 inetd
+  803 ?        00:00:00 paramd
+  829 ?        00:00:01 netconfd
+  831 ?        00:00:00 udevd
+  832 ?        00:00:00 ptp0
+  861 ?        00:00:00 jbd2/mmcblk1p8-8
+  862 ?        00:00:00 kworker/R-ext4-
+  870 ?        00:00:00 jbd2/mmcblk1p6-8
+  871 ?        00:00:00 kworker/R-ext4-
+  878 ?        00:00:00 jbd2/mmcblk1p5-8
+  879 ?        00:00:00 kworker/R-ext4-
+  889 ?        00:00:00 drm
+  895 ?        00:00:00 rauc
+  965 ?        00:00:01 ledserverd
+  992 ?        00:00:00 logforward
+ 1019 ?        00:00:00 ipwatchd
+ 1181 ?        00:00:00 pp_bacnet
+ 1207 ?        00:00:00 pp_networking
+ 1210 ?        00:00:00 pp_networking
+ 1213 ?        00:00:00 pp_networking
+ 1216 ?        00:00:00 pp_switchconfig
+ 1279 ?        00:00:00 progexecd
+ 1307 ?        00:00:00 pp_cloudconnect
+ 1314 ?        00:00:00 ttydispatcherd
+ 1316 ?        00:00:00 irq/37-OMAP UART0
+ 1319 ?        00:00:00 pp_codesys3
+ 1372 ?        00:00:00 dropbear
+ 1484 ?        00:00:00 pp_combo
+ 1491 ?        00:00:00 pp_leddiagnosti
+ 1498 ?        00:00:00 pp_lighttpd
+ 1513 ?        00:00:00 pp_serialinterf
+ 1519 ?        00:00:00 pp_services
+ 1525 ?        00:00:00 pp_snmp
+ 3367 ?        00:00:00 kworker/0:0H-mmc_complete
+ 3731 ?        00:00:00 kworker/0:0-events_power_efficient
+ 4539 ?        00:00:00 udhcpc
+ 4918 ?        00:00:00 kworker/0:1-pm
+ 5280 ?        00:00:00 kworker/0:2-events_power_efficient
+ 5469 ?        00:00:00 dropbear
+ 5470 ?        00:00:00 sh
+ 5711 ?        00:00:00 ps
+
+$ ls /etc/rc.d /etc/init.d
+/etc/init.d:
+aide_check
+authd
+auto_firmware_restore
+bacnet
+boot_wdg
+cbm
+cgroupsconfig
+check_rtc
+config_serial
+cpsd2intern
+create_factory_settings
+crond
+dataagent
+dbus
+determine_hostname
+device-setup
+dnsmasq
+dockerd
+drm
+dropbear
+featuredetect_switch
+finalize_root
+firewall
+firewallv6
+fwupdate_service
+inetd
+ipsec
+ipwatchd
+ledserver
+lighttpd
+link_devices
+log_system_info
+logbootevent
+logforward
+logsystemstart
+mdmd-ng
+modules
+mounthd2
+net-snmpd
+net-snmptrapd
+netconfd
+networking
+networking-finish
+ntpclient
+omsdaemon
+openvpn
+paramd
+pp_bacnet
+pp_cloudconnectivity
+pp_codesys3
+pp_combo
+pp_hostdomainname
+pp_leddiagnostic
+pp_lighttpd
+pp_modem
+pp_network
+pp_profibus
+pp_routing
+pp_serialinterface
+pp_services
+pp_snmp
+pp_switchconfig
+pppd
+progexec
+pureftpd
+rauc
+rc-once
+rcS
+rdnssd
+remountrw
+rt-set-bandwidth
+runtime
+serial_dispatcher
+serial_features
+set_bootstatus
+set_thread_priority
+setup_oms_mode
+shutdown
+ssl_post
+sysctl
+syslog-ng
+telecontrol
+udev
+validate_gateway_config
+watchdog
+wds-ca
+writeSnmpDefaultConf
+
+/etc/rc.d:
+S00_boot_wdg
+S00_cgroupsconfig
+S00_check_rtc
+S00_udev
+S01_device-setup
+S01_firewall
+S01_link_devices
+S01_modules
+S01_mountrw
+S01_setup_oms_mode
+S02_determine_hostname
+S02_networking
+S02_omsdaemon
+S02_serial_features
+S03_dbus
+S03_rc-once
+S04_auto_firmware_restore
+S10_crond
+S10_syslog-ng
+S11_inetd
+S11_paramd
+S11a_authd
+S12_sysctl
+S12_validate_gateway_config
+S13_netconfd
+S14_mounthd2
+S14a_create_factory_settings
+S15_drm
+S16_rauc
+S20_ledserver
+S20_writeSnmpDefaultConf
+S21_logforward
+S21_networking-finish
+S22_ipwatchd
+S23_rdnssd
+S24_dnsmasq
+S70_logbootevent
+S71_mdmd-ng
+S87_pp_bacnet
+S90_config_serial
+S90_pp_hostdomainname
+S90_pp_network
+S90_pp_routing
+S90_pp_switchconfig
+S90_set_thread_priority
+S90_telecontrol
+S92_rt-set-bandwidth
+S95_progexec
+S96_lighttpd
+S97_pp_cloudconnect
+S97_serial_dispatcher
+S98_pp_codesys3
+S99_bacnet
+S99_dropbear
+S99_featuredetect_switch
+S99_finalize_root
+S99_log-system-info
+S99_logsystemstart
+S99_pp_combo
+S99_pp_leddiagnostic
+S99_pp_lighttpd
+S99_pp_modem
+S99_pp_profibus
+S99_pp_serialinterface
+S99_pp_services
+S99_pp_snmp
+S99_ssl_post
+S99_wds-ca
+S99_z_set_bootstatus
+disabled
+
+$ ls -R /lib/modules
+/lib/modules:
+6.6.94-rt56-w05.08.02
+
+/lib/modules/6.6.94-rt56-w05.08.02:
+kernel
+modules.alias
+modules.alias.bin
+modules.builtin
+modules.builtin.alias.bin
+modules.builtin.bin
+modules.builtin.modinfo
+modules.dep
+modules.dep.bin
+modules.devname
+modules.order
+modules.softdep
+modules.symbols
+modules.symbols.bin
+modules.weakdep
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel:
+drivers
+fs
+net
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/drivers:
+input
+mtd
+net
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/drivers/input:
+misc
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/drivers/input/misc:
+uinput.ko
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/drivers/mtd:
+chips
+maps
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/drivers/mtd/chips:
+map_ram.ko
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/drivers/mtd/maps:
+physmap.ko
+plat-ram.ko
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/drivers/net:
+dummy.ko
+ipvlan
+macvlan.ko
+veth.ko
+vxlan
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/drivers/net/ipvlan:
+ipvlan.ko
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/drivers/net/vxlan:
+vxlan.ko
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/fs:
+fuse
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/fs/fuse:
+cuse.ko
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/net:
+802
+8021q
+ipv4
+ipv6
+netfilter
+sched
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/net/802:
+garp.ko
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/net/8021q:
+8021q.ko
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/net/ipv4:
+netfilter
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/net/ipv4/netfilter:
+arp_tables.ko
+arpt_mangle.ko
+arptable_filter.ko
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/net/ipv6:
+ah6.ko
+esp6.ko
+ipcomp6.ko
+mip6.ko
+netfilter
+sit.ko
+tunnel6.ko
+xfrm6_tunnel.ko
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/net/ipv6/netfilter:
+ip6_tables.ko
+ip6t_REJECT.ko
+ip6t_ah.ko
+ip6t_eui64.ko
+ip6t_frag.ko
+ip6t_hbh.ko
+ip6t_ipv6header.ko
+ip6t_mh.ko
+ip6t_rpfilter.ko
+ip6t_rt.ko
+ip6table_filter.ko
+ip6table_mangle.ko
+ip6table_raw.ko
+nf_reject_ipv6.ko
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/net/netfilter:
+ipvs
+xt_HL.ko
+xt_hl.ko
+xt_ipvs.ko
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/net/netfilter/ipvs:
+ip_vs.ko
+ip_vs_rr.ko
+ip_vs_wrr.ko
+
+/lib/modules/6.6.94-rt56-w05.08.02/kernel/net/sched:
+cls_cgroup.ko
+
+$ ls -la /lib/firmware
+ls: /lib/firmware: No such file or directory
+[exit 1]
+

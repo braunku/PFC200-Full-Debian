@@ -1,0 +1,200 @@
+$ uname -a
+Linux pfc200v3-<MAC6> 6.6.94-rt56-w05.08.02 #1 PREEMPT_RT Wed Apr 29 14:31:07 UTC 2026 armv7l GNU/Linux
+
+$ cat /proc/cmdline
+bootversion=2021.10.0-w04.03.04_15 reset_state=POR bootchooser.active=rootfs.1 console=null rw root=/dev/mmcblk1p7 rootfstype=ext4 rootwait uio_pdrv_genirq.of_id=uio_pdrv_genirq  omap_wdt.early_enable omap_wdt.timer_margin=30
+
+$ lsmod
+Module                  Size  Used by
+dummy                  12288  0
+
+$ cat /proc/interrupts
+           CPU0       
+ 16:    1151037      INTC  68 Level     clockevent
+ 17:        894      INTC  96 Level     44e07000.gpio
+ 23:          0      INTC  98 Level     4804c000.gpio
+ 24:          0      INTC   4 Level     48080000.elm
+ 25:       1064      INTC  46 Level   
+ 26:          0      INTC  32 Level     481ac000.gpio
+ 27:         48      INTC  62 Level     481ae000.gpio
+ 28:          0      INTC 111 Level     48310000.rng
+ 29:       7176      INTC  41 Level     4a100000.switch
+ 30:       2073      INTC  42 Level     4a100000.switch
+ 31:        346      INTC  43 Level     4a100000.switch
+ 32:       5969      INTC  12 Level     49000000.dma_ccint
+ 33:         77      INTC  14 Level     49000000.dma_ccerrint
+ 34:          0      INTC 100 Level     gpmc
+ 35:          0      INTC 109 Level     53100000.sham
+ 36:          0      INTC   3 Level     arm-pmu
+ 37:          0      INTC  72 Level     OMAP UART0
+ 38:      54246      INTC  70 Level     44e0b000.i2c
+ 40:          0 481ae000.gpio  20 Level     tps65218
+ 42:          0      INTC  65 Level     48030000.spi
+ 43:        894 44e07000.gpio  20 Edge      kbus
+ 44:          0      INTC  64 Level     mmc0
+ 45:      20740      INTC  28 Level     mmc1
+ 46:          0 4804c000.gpio  19 Edge      48060000.mmc cd
+ 47:          3 481ae000.gpio  18 Edge      RUN
+ 48:         41 481ae000.gpio  17 Edge      STOP
+ 49:          2 481ae000.gpio  16 Edge      RESET
+ 50:          2 481ae000.gpio  15 Edge      RESET_ALL
+Err:          0
+
+$ cat /proc/cpuinfo
+processor	: 0
+model name	: ARMv7 Processor rev 2 (v7l)
+BogoMIPS	: 996.01
+Features	: half thumb fastmult vfp edsp thumbee neon vfpv3 tls vfpd32 
+CPU implementer	: 0x41
+CPU architecture: 7
+CPU variant	: 0x3
+CPU part	: 0xc08
+CPU revision	: 2
+
+Hardware	: Generic AM33XX (Flattened Device Tree)
+Revision	: 0000
+Serial		: 0000000000000000
+
+$ cat /proc/meminfo
+MemTotal:         499644 kB
+MemFree:          377468 kB
+MemAvailable:     444480 kB
+Buffers:            6336 kB
+Cached:            68192 kB
+SwapCached:            0 kB
+Active:            52684 kB
+Inactive:          42048 kB
+Active(anon):        572 kB
+Inactive(anon):    22652 kB
+Active(file):      52112 kB
+Inactive(file):    19396 kB
+Unevictable:           0 kB
+Mlocked:               0 kB
+HighTotal:             0 kB
+HighFree:              0 kB
+LowTotal:         499644 kB
+LowFree:          377468 kB
+SwapTotal:             0 kB
+SwapFree:              0 kB
+Dirty:                 0 kB
+Writeback:             0 kB
+AnonPages:         20236 kB
+Mapped:            36924 kB
+Shmem:              3020 kB
+KReclaimable:       7040 kB
+Slab:              16276 kB
+SReclaimable:       7040 kB
+SUnreclaim:         9236 kB
+KernelStack:        1160 kB
+PageTables:         1432 kB
+SecPageTables:         0 kB
+NFS_Unstable:          0 kB
+Bounce:                0 kB
+WritebackTmp:          0 kB
+CommitLimit:      249820 kB
+Committed_AS:     194956 kB
+VmallocTotal:     516096 kB
+VmallocUsed:        1272 kB
+VmallocChunk:          0 kB
+Percpu:               64 kB
+
+$ cat /proc/iomem
+44e00c00-44e00cff : 44e00c00.prm prm@c00
+44e00d00-44e00dff : 44e00d00.prm prm@d00
+44e00e00-44e00eff : 44e00e00.prm prm@e00
+44e00f00-44e00fff : 44e00f00.prm prm@f00
+44e01000-44e010ff : 44e01000.prm prm@1000
+44e01100-44e011ff : 44e01100.prm prm@1100
+44e01200-44e012ff : 44e01200.prm prm@1200
+44e07000-44e07fff : 44e07000.gpio gpio@0
+44e09000-44e09fff : 44e09000.serial serial@0
+44e0b000-44e0bfff : 44e0b000.i2c i2c@0
+44e10800-44e10a37 : pinctrl-single
+44e10f90-44e10fcf : 44e10f90.dma-router dma-router@f90
+44e35000-44e35fff : 44e35000.wdt wdt@0
+48022000-48022fff : omap_uart_rtu
+48030000-480303ff : 48030000.spi spi@0
+48042000-480423ff : 48042000.timer timer@0
+48044000-480443ff : 48044000.timer timer@0
+48046000-480463ff : 48046000.timer timer@0
+48048000-480483ff : 48048000.timer timer@0
+4804a000-4804a3ff : 4804a000.timer timer@0
+4804c000-4804cfff : 4804c000.gpio gpio@0
+48060000-48060fff : 48060000.mmc mmc@0
+48080000-48081fff : 48080000.elm elm@0
+481aa000-481aafff : 481aa000.serial serial@0
+481ac000-481acfff : 481ac000.gpio gpio@0
+481ae000-481aefff : 481ae000.gpio gpio@0
+481d8000-481d8fff : 481d8000.mmc mmc@0
+48310000-48311fff : 48310000.rng rng@0
+49000000-4900ffff : 49000000.dma edma3_cc
+4a100000-4a103fff : 4a100000.switch switch@0
+50000000-50001fff : 50000000.gpmc gpmc@50000000
+53100000-531001ff : 53100000.sham sham@0
+53500000-5350009f : 53500000.aes aes@0
+80000000-9fdfffff : System RAM
+  80008000-80ffffff : Kernel code
+  81100000-812b4913 : Kernel data
+
+$ cat /proc/misc
+127 ubi_ctrl
+130 watchdog
+200 tun
+237 loop-control
+229 fuse
+183 hw_random
+
+$ cat /proc/devices
+Character devices:
+  1 mem
+  4 /dev/vc/0
+  4 tty
+  5 /dev/tty
+  5 /dev/console
+  5 /dev/ptmx
+  7 vcs
+ 10 misc
+ 13 input
+ 89 i2c
+ 90 mtd
+108 ppp
+128 ptm
+136 pts
+153 spi
+180 usb
+188 ttyUSB
+189 usb_device
+244 rpmb
+245 uio
+246 kbus
+247 ttyO
+248 ttyO
+249 bsg
+250 watchdog
+251 ptp
+252 pps
+253 rtc
+254 gpiochip
+
+Block devices:
+  7 loop
+  8 sd
+ 31 mtdblock
+ 65 sd
+ 66 sd
+ 67 sd
+ 68 sd
+ 69 sd
+ 70 sd
+ 71 sd
+128 sd
+129 sd
+130 sd
+131 sd
+132 sd
+133 sd
+134 sd
+135 sd
+179 mmc
+259 blkext
+

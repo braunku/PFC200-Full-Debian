@@ -1,0 +1,184 @@
+$ ls -la / /boot /boot/loader /boot/loader/entries
+ls: /boot/loader/entries: No such file or directory
+/:
+drwxr-xr-x   19 root     root          1024 Dec 31 02:39 .
+drwxr-xr-x   19 root     root          1024 Dec 31 02:39 ..
+lrwxrwxrwx    1 root     root             7 Dec  1  2024 bin -> usr/bin
+drwxr-xr-x    7 root     root          1024 Jul 31 21:34 boot
+drwxr-xr-x   10 root     root          3160 Dec 31 02:30 dev
+drwxr-xr-x   45 root     root          5120 Dec 31 02:39 etc
+drwxr-xr-x    8 root     root          4096 Dec 31 02:30 home
+lrwxrwxrwx    1 root     root             7 Dec  1  2024 lib -> usr/lib
+drwxr-xr-x    3 root     root          1024 Jul 31 21:32 log
+drwx------    2 root     root         12288 Jul 31 21:32 lost+found
+drwxrwxrwt    2 root     root            40 Dec 31 02:30 media
+drwxr-xr-x    4 root     root          1024 Dec 31 02:30 mnt
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 opt
+dr-xr-xr-x  183 root     root             0 Dec 31 02:30 proc
+drwx------    3 root     root          1024 Aug  5 22:41 root
+drwxr-xr-x   18 root     root           640 Dec 31 02:39 run
+lrwxrwxrwx    1 root     root             8 Dec  1  2024 sbin -> usr/sbin
+drwxr-xr-x    3 root     root          1024 Jul 31 21:32 settings
+-rw-r--r--    1 root     root            66 Dec 31 02:30 slot.raucs
+dr-xr-xr-x   12 root     root             0 Dec 31 02:30 sys
+drwxrwxrwt    3 root     root           220 Dec 31 02:39 tmp
+drwxr-xr-x    8 root     root          1024 Dec  1  2024 usr
+drwxr-xr-x   11 root     root          1024 Dec  1  2024 var
+
+/boot:
+drwxr-xr-x    7 root     root          1024 Jul 31 21:34 .
+drwxr-xr-x   19 root     root          1024 Dec 31 02:39 ..
+-rw-r--r--    1 root     root         72654 Dec  1  2024 am335x-pfc-750_8110_8111.dtb
+-rw-r--r--    1 root     root         72666 Dec  1  2024 am335x-pfc-750_8112.dtb
+-rw-r--r--    1 root     root         76529 Dec  1  2024 am335x-pfc-750_8210.dtb
+-rw-r--r--    1 root     root         76145 Dec  1  2024 am335x-pfc-750_8211.dtb
+-rw-r--r--    1 root     root         74741 Dec  1  2024 am335x-pfc-750_8212.dtb
+-rw-r--r--    1 root     root         74710 Dec  1  2024 am335x-pfc-750_8213.dtb
+-rw-r--r--    1 root     root         74853 Dec  1  2024 am335x-pfc-750_8214.dtb
+-rw-r--r--    1 root     root         79627 Dec  1  2024 am335x-pfc-750_8215.dtb
+-rw-r--r--    1 root     root         75688 Dec  1  2024 am335x-pfc-750_8216.dtb
+-rw-r--r--    1 root     root         74862 Dec  1  2024 am335x-pfc-750_8217.dtb
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 emmc0
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 emmc1
+-rw-r--r--    1 root     root       8213856 Dec  1  2024 linux
+drwxr-xr-x    2 root     root         16384 Jan  1  1970 loader
+drwxr-xr-x    2 root     root          1024 Jul 31 21:32 loader-backup
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 sd
+
+/boot/loader:
+drwxr-xr-x    2 root     root         16384 Jan  1  1970 .
+drwxr-xr-x    7 root     root          1024 Jul 31 21:34 ..
+-rwxr-xr-x    1 root     root        521637 Jul 31 21:32 barebox.bin.pfc100g2
+-rwxr-xr-x    1 root     root        521861 Jul 31 21:32 barebox.bin.pfc200v3
+-rwxr-xr-x    1 root     root        107088 Jul 31 21:32 mlo
+-rwxr-xr-x    1 root     root        107088 Jul 31 21:32 mlo.pfc100g2
+-rwxr-xr-x    1 root     root        107088 Jul 31 21:32 mlo.pfc200v3
+[exit 1]
+
+$ rauc --version
+rauc 1.11.3
+
+$ rauc status
+=== System Info ===
+Compatible:  WAGO PFC
+Variant:     
+Booted from: rootfs.1 (rootfs.1)
+
+=== Bootloader ===
+Activated: rootfs.1 (rootfs.1)
+
+=== Slot States ===
+  [1m[bootloader.0][0m (/dev/null, raw, inactive[0m)
+
+[1mx[0m [32m[32m[1m[rootfs.1][0m (/dev/mmcblk1p7, ext4, [1mbooted[0m)
+	bootname: [34mrootfs.1[0m
+	mounted: /
+	boot status: [32mgood[0m
+
+o [1m[rootfs.2][0m (/dev/mmcblk1p10, ext4, inactive[0m)
+	bootname: [34mrootfs.2[0m
+	boot status: [31mbad[0m
+
+  [1m[home.0][0m (/dev/null, raw, inactive[0m)
+
+
+
+$ cat /etc/rauc/system.conf
+[system]
+compatible=WAGO PFC
+bootloader=barebox
+mountprefix=/mnt/rauc
+barebox-statename=bootstate
+bundle-formats=plain verity
+
+[keyring]
+path=/etc/rauc/ca.cert.pem
+
+[slot.rootfs.1]
+device=/dev/mmcblk1p7
+type=ext4
+bootname=rootfs.1
+force-install-same=true
+#ignore-checksum=true
+
+[slot.rootfs.2]
+device=/dev/mmcblk1p10
+type=ext4
+bootname=rootfs.2
+force-install-same=true
+#ignore-checksum=true
+
+[slot.home.0]
+device=/dev/null
+type=raw
+force-install-same=true
+#ignore-checksum=true
+
+[slot.bootloader.0]
+device=/dev/null
+type=raw
+force-install-same=true
+#ignore-checksum=true
+
+$ ls -la /etc/rauc
+drwxr-xr-x    2 root     root          1024 Dec  1  2024 .
+drwxr-xr-x   45 root     root          5120 Dec 31 02:39 ..
+-rw-r--r--    1 root     root          2026 Dec  1  2024 ca.cert.pem
+-rw-r--r--    1 root     root           571 Dec  1  2024 system.conf
+
+== /proc/device-tree/chosen/barebox-version
+barebox-2021.10.0-w04.03.04_15
+
+== /proc/device-tree/chosen/bootsource
+/ocp/interconnect@48000000/segment@100000/target-module@d8000/mmc@0
+
+== /proc/device-tree/chosen/reset-source
+POR
+
+== /proc/device-tree/chosen/bootargs
+bootversion=2021.10.0-w04.03.04_15 reset_state=POR bootchooser.active=rootfs.1 console=null rw root=/dev/mmcblk1p7 rootfstype=ext4 rootwait uio_pdrv_genirq.of_id=uio_pdrv_genirq  omap_wdt.early_enable omap_wdt.timer_margin=30
+
+$ sh -c ls -l /dev/disk/by-*/ 2>/dev/null
+/dev/disk/by-id/:
+lrwxrwxrwx    1 root     root            13 Dec 31 02:30 mmc-008G30_<SERIAL> -> ../../mmcblk1
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 mmc-008G30_<SERIAL>-part1 -> ../../mmcblk1p1
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 mmc-008G30_<SERIAL>-part2 -> ../../mmcblk1p2
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 mmc-008G30_<SERIAL>-part5 -> ../../mmcblk1p5
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 mmc-008G30_<SERIAL>-part6 -> ../../mmcblk1p6
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 mmc-008G30_<SERIAL>-part7 -> ../../mmcblk1p7
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 mmc-008G30_<SERIAL>-part8 -> ../../mmcblk1p8
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 mmc-008G30_<SERIAL>-part9 -> ../../mmcblk1p9
+
+/dev/disk/by-label/:
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 boot -> ../../mmcblk1p1
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 home1 -> ../../mmcblk1p8
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 home2 -> ../../mmcblk1p9
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 log_backup -> ../../mmcblk1p5
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 rootfs.1 -> ../../mmcblk1p7
+lrwxrwxrwx    1 root     root            16 Dec 31 02:30 rootfs.2 -> ../../mmcblk1p10
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 settings -> ../../mmcblk1p6
+
+/dev/disk/by-path/:
+lrwxrwxrwx    1 root     root            18 Dec 31 02:30 platform-481d8000.mmc -> ../../mmcblk1boot0
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 platform-481d8000.mmc-part1 -> ../../mmcblk1p1
+lrwxrwxrwx    1 root     root            16 Dec 31 02:30 platform-481d8000.mmc-part10 -> ../../mmcblk1p10
+lrwxrwxrwx    1 root     root            16 Dec 31 02:30 platform-481d8000.mmc-part11 -> ../../mmcblk1p11
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 platform-481d8000.mmc-part2 -> ../../mmcblk1p2
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 platform-481d8000.mmc-part5 -> ../../mmcblk1p5
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 platform-481d8000.mmc-part6 -> ../../mmcblk1p6
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 platform-481d8000.mmc-part7 -> ../../mmcblk1p7
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 platform-481d8000.mmc-part8 -> ../../mmcblk1p8
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 platform-481d8000.mmc-part9 -> ../../mmcblk1p9
+
+/dev/disk/by-uuid/:
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 2dd76eeb-fab1-4ae0-a2d9-0e5fd8aaa53f -> ../../mmcblk1p5
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 453d5657-8937-4346-83af-a03f71e207da -> ../../mmcblk1p9
+lrwxrwxrwx    1 root     root            16 Dec 31 02:30 661f3527-da8a-47a2-87f6-cb1af459fb04 -> ../../mmcblk1p10
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 7761-676F -> ../../mmcblk1p1
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 db81f934-bc73-4e64-bcbe-7bdb9e775cfb -> ../../mmcblk1p7
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 de630978-e977-4aea-a0ce-970fb2d970a6 -> ../../mmcblk1p8
+lrwxrwxrwx    1 root     root            15 Dec 31 02:30 df93930c-f1e1-4d66-80ef-549ab4629d76 -> ../../mmcblk1p6
+
+$ sh -c command -v bareboxenv barebox-state mmc fw_printenv dt
+/usr/bin/barebox-state
+

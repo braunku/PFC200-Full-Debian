@@ -1,0 +1,157 @@
+$ cat /proc/partitions
+major minor  #blocks  name
+
+ 179        0    3817472 mmcblk1
+ 179        1      16384 mmcblk1p1
+ 179        2          1 mmcblk1p2
+ 179        5       7168 mmcblk1p5
+ 179        6       7168 mmcblk1p6
+ 179        7     310272 mmcblk1p7
+ 259        0    1571840 mmcblk1p8
+ 259        1    1571840 mmcblk1p9
+ 259        2     310272 mmcblk1p10
+ 259        3       8192 mmcblk1p11
+ 179        8       8192 mmcblk1boot0
+ 179       16       8192 mmcblk1boot1
+
+$ cat /proc/mtd
+dev:    size   erasesize  name
+
+$ cat /proc/mounts
+/dev/root / ext4 rw,relatime 0 0
+devtmpfs /dev devtmpfs rw,relatime,size=249308k,nr_inodes=62327,mode=755 0 0
+none /proc proc rw,relatime 0 0
+proc /proc proc rw,relatime 0 0
+none /tmp tmpfs rw,nosuid,nodev,relatime 0 0
+none /media tmpfs rw,nosuid,nodev,relatime 0 0
+none /sys sysfs rw,relatime 0 0
+none /var/log tmpfs rw,relatime,size=4096k,mode=755 0 0
+none /run tmpfs rw,nosuid,nodev,noexec,relatime,mode=755 0 0
+none /var/run tmpfs rw,nosuid,nodev,noexec,relatime,mode=755 0 0
+none /var/lock tmpfs rw,relatime,mode=755 0 0
+none /var/tmp tmpfs rw,nosuid,nodev,noexec,relatime 0 0
+none /sys/fs/cgroup tmpfs rw,relatime,mode=755 0 0
+cgroup /sys/fs/cgroup/cpu cgroup rw,relatime,cpu 0 0
+cgroup /sys/fs/cgroup/cpuacct cgroup rw,relatime,cpuacct 0 0
+cgroup /sys/fs/cgroup/blkio cgroup rw,relatime,blkio 0 0
+cgroup /sys/fs/cgroup/memory cgroup rw,relatime,memory 0 0
+cgroup /sys/fs/cgroup/devices cgroup rw,relatime,devices 0 0
+cgroup /sys/fs/cgroup/freezer cgroup rw,relatime,freezer 0 0
+cgroup /sys/fs/cgroup/net_cls cgroup rw,relatime,net_cls 0 0
+cgroup /sys/fs/cgroup/perf_event cgroup rw,relatime,perf_event 0 0
+cgroup /sys/fs/cgroup/net_prio cgroup rw,relatime,net_prio 0 0
+cgroup /sys/fs/cgroup/pids cgroup rw,relatime,pids 0 0
+devpts /dev/pts devpts rw,relatime,mode=600,ptmxmode=000 0 0
+/dev/mmcblk1p1 /boot/loader vfat rw,relatime,fmask=0022,dmask=0022,codepage=437,iocharset=iso8859-1,shortname=mixed,errors=remount-ro 0 0
+/dev/mmcblk1p8 /home ext4 rw,relatime 0 0
+/dev/mmcblk1p6 /settings ext4 rw,relatime 0 0
+/dev/mmcblk1p5 /log ext4 rw,relatime 0 0
+drm /run/drm fuse.drm rw,nosuid,nodev,relatime,user_id=0,group_id=0,allow_other 0 0
+
+$ df -h
+Filesystem                Size      Used Available Use% Mounted on
+/dev/root               283.4M    175.2M     89.0M  66% /
+devtmpfs                243.5M     16.0K    243.4M   0% /dev
+none                    244.0M     12.0K    244.0M   0% /tmp
+none                    244.0M         0    244.0M   0% /media
+none                      4.0M    236.0K      3.8M   6% /var/log
+none                    244.0M    240.0K    243.7M   0% /run
+none                    244.0M    240.0K    243.7M   0% /var/run
+none                    244.0M         0    244.0M   0% /var/lock
+none                    244.0M     16.0K    243.9M   0% /var/tmp
+none                    244.0M         0    244.0M   0% /sys/fs/cgroup
+/dev/mmcblk1p1           16.0M      1.3M     14.6M   8% /boot/loader
+/dev/mmcblk1p8            1.4G    184.0K      1.4G   0% /home
+/dev/mmcblk1p6            5.8M     14.0K      5.2M   0% /settings
+/dev/mmcblk1p5            5.8M     14.0K      5.2M   0% /log
+
+$ blkid
+/dev/mmcblk1p1: SEC_TYPE="msdos" LABEL_FATBOOT="boot" LABEL="boot" UUID="7761-676F" BLOCK_SIZE="512" TYPE="vfat" PARTUUID="cd3bcec5-01"
+/dev/mmcblk1p10: LABEL="rootfs.2" UUID="661f3527-da8a-47a2-87f6-cb1af459fb04" BLOCK_SIZE="1024" TYPE="ext4" PARTUUID="cd3bcec5-0a"
+/dev/mmcblk1p5: LABEL="log_backup" UUID="2dd76eeb-fab1-4ae0-a2d9-0e5fd8aaa53f" BLOCK_SIZE="1024" TYPE="ext4" PARTUUID="cd3bcec5-05"
+/dev/mmcblk1p6: LABEL="settings" UUID="df93930c-f1e1-4d66-80ef-549ab4629d76" BLOCK_SIZE="1024" TYPE="ext4" PARTUUID="cd3bcec5-06"
+/dev/mmcblk1p7: LABEL="rootfs.1" UUID="db81f934-bc73-4e64-bcbe-7bdb9e775cfb" BLOCK_SIZE="1024" TYPE="ext4" PARTUUID="cd3bcec5-07"
+/dev/mmcblk1p8: LABEL="home1" UUID="de630978-e977-4aea-a0ce-970fb2d970a6" BLOCK_SIZE="4096" TYPE="ext4" PARTUUID="cd3bcec5-08"
+/dev/mmcblk1p9: LABEL="home2" UUID="453d5657-8937-4346-83af-a03f71e207da" BLOCK_SIZE="4096" TYPE="ext4" PARTUUID="cd3bcec5-09"
+/dev/mmcblk1p11: PARTUUID="cd3bcec5-0b"
+
+$ fdisk -l /dev/mmcblk1
+Disk /dev/mmcblk1: 3728 MB, 3909091328 bytes, 7634944 sectors
+119296 cylinders, 4 heads, 16 sectors/track
+Units: sectors of 1 * 512 = 512 bytes
+
+Device       Boot StartCHS    EndCHS        StartLBA     EndLBA    Sectors  Size Id Type
+/dev/mmcblk1p1 *  128,0,1     639,3,16          8192      40959      32768 16.0M  b Win95 FAT32
+/dev/mmcblk1p2    640,0,1     1023,3,16        40960    7634943    7593984 3708M  5 Extended
+/dev/mmcblk1p5    768,0,1     991,3,16         49152      63487      14336 7168K 83 Linux
+/dev/mmcblk1p6    1023,3,16   1023,3,16        65536      79871      14336 7168K 83 Linux
+/dev/mmcblk1p7    1023,3,16   1023,3,16        81920     702463     620544  303M 83 Linux
+/dev/mmcblk1p8    1023,3,16   1023,3,16       704512    3848191    3143680 1535M 83 Linux
+/dev/mmcblk1p9    1023,3,16   1023,3,16      3850240    6993919    3143680 1535M 83 Linux
+/dev/mmcblk1p10   1023,3,16   1023,3,16      6995968    7616511     620544  303M 83 Linux
+/dev/mmcblk1p11   1023,3,16   1023,3,16      7618560    7634943      16384 8192K 83 Linux
+
+== /sys/bus/mmc/devices/mmc1:0001/name
+008G30
+
+== /sys/bus/mmc/devices/mmc1:0001/type
+MMC
+
+== /sys/bus/mmc/devices/mmc1:0001/rev
+0x8
+
+== /sys/bus/mmc/devices/mmc1:0001/enhanced_area_size
+3817472
+
+== /sys/bus/mmc/devices/mmc1:0001/life_time
+0x00 0x01
+
+== /sys/bus/mmc/devices/mmc1:0001/pre_eol_info
+0x01
+
+== /sys/bus/mmc/devices/mmc1:0001/ocr
+0x00300000
+
+== /sys/bus/mmc/devices/mmc1:0001/manfid
+0x000011
+
+== /sys/bus/mmc/devices/mmc1:0001/fwrev
+0x0200000000000000
+
+== /sys/bus/mmc/devices/mmc1:0001/rel_sectors
+0x1
+
+== /sys/bus/mmc/devices/mmc1:0001/raw_rpmb_size_mult
+0x20
+
+/sys/class/block/mmcblk1 start= size=7634944 ro=0
+/sys/class/block/mmcblk1boot0 start= size=16384 ro=1
+/sys/class/block/mmcblk1boot1 start= size=16384 ro=1
+/sys/class/block/mmcblk1p1 start=8192 size=32768 ro=0
+/sys/class/block/mmcblk1p10 start=6995968 size=620544 ro=0
+/sys/class/block/mmcblk1p11 start=7618560 size=16384 ro=0
+/sys/class/block/mmcblk1p2 start=40960 size=2 ro=0
+/sys/class/block/mmcblk1p5 start=49152 size=14336 ro=0
+/sys/class/block/mmcblk1p6 start=65536 size=14336 ro=0
+/sys/class/block/mmcblk1p7 start=81920 size=620544 ro=0
+/sys/class/block/mmcblk1p8 start=704512 size=3143680 ro=0
+/sys/class/block/mmcblk1p9 start=3850240 size=3143680 ro=0
+$ cat /etc/fstab
+#
+# /etc/fstab
+#
+
+proc    /proc           proc    defaults  0 0
+devpts  /dev/pts        devpts  defaults  0 0
+none    /tmp            tmpfs   defaults,mode=1777,uid=0,gid=0,nodev,nosuid  0 0
+none    /media          tmpfs   defaults,mode=1777,uid=0,gid=0,nodev,nosuid  0 0
+none    /sys            sysfs   defaults  0 0
+usbfs   /proc/bus/usb   usbfs   devgid=14,devmode=0660  0 0
+none    /var/log        tmpfs   defaults,mode=0755,uid=0,gid=0,size=4M  0 0
+none    /run            tmpfs   defaults,mode=0755,uid=0,gid=0,nodev,nosuid,noexec  0 0
+/run    /var/run        none    defaults,bind  0 0
+none    /var/lock       tmpfs   defaults,mode=0755,uid=0,gid=0  0 0
+none    /var/tmp        tmpfs   defaults,mode=1777,uid=0,gid=0,nodev,nosuid,noexec  0 0
+none    /sys/fs/cgroup  tmpfs   defaults,mode=0755,uid=0,gid=0  0 0
+
+

@@ -1,0 +1,294 @@
+$ dmesg
+[    0.000000] Booting Linux on physical CPU 0x0
+[    0.000000] Linux version 6.6.94-rt56-w05.08.02 (user@31d821a8c849) (arm-linux-gnueabihf-gcc (GCC) 11.3.1 20220712, GNU ld (GNU Binutils) 2.38.20220708) #1 PREEMPT_RT Wed Apr 29 14:31:07 UTC 2026
+[    0.000000] CPU: ARMv7 Processor [413fc082] revision 2 (ARMv7), cr=10c5387d
+[    0.000000] CPU: PIPT / VIPT nonaliasing data cache, VIPT aliasing instruction cache
+[    0.000000] OF: fdt: Machine model: WAGO PFC200 750-8212
+[    0.000000] Memory policy: Data cache writeback
+[    0.000000] Zone ranges:
+[    0.000000]   Normal   [mem 0x0000000080000000-0x000000009fdfffff]
+[    0.000000]   HighMem  empty
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000080000000-0x000000009fdfffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000080000000-0x000000009fdfffff]
+[    0.000000] CPU: All CPU(s) started in SVC mode.
+[    0.000000] AM335X ES2.1 (neon)
+[    0.000000] pcpu-alloc: s0 r0 d32768 u32768 alloc=1*32768
+[    0.000000] pcpu-alloc: [0] 0 
+[    0.000000] Kernel command line: bootversion=2021.10.0-w04.03.04_15 reset_state=POR bootchooser.active=rootfs.1 console=null rw root=/dev/mmcblk1p7 rootfstype=ext4 rootwait uio_pdrv_genirq.of_id=uio_pdrv_genirq  omap_wdt.early_enable omap_wdt.timer_margin=30
+[    0.000000] Unknown kernel command line parameters "reset_state=POR", will be passed to user space.
+[    0.000000] Dentry cache hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 32768 (order: 5, 131072 bytes, linear)
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 129412
+[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off
+[    0.000000] Memory: 498620K/522240K available (12288K kernel code, 1412K rwdata, 2848K rodata, 1024K init, 333K bss, 23620K reserved, 0K cma-reserved, 0K highmem)
+[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1
+[    0.000000] ftrace: allocating 40339 entries in 119 pages
+[    0.000000] ftrace: allocated 119 pages with 6 groups
+[    0.000000] rcu: Preemptible hierarchical RCU implementation.
+[    0.000000] rcu: 	RCU event tracing is enabled.
+[    0.000000] rcu: 	RCU priority boosting: priority 1 delay 500 ms.
+[    0.000000] rcu: 	RCU_SOFTIRQ processing moved to rcuc kthreads.
+[    0.000000] 	No expedited grace period (rcu_normal_after_boot).
+[    0.000000] 	Trampoline variant of Tasks RCU enabled.
+[    0.000000] 	Rude variant of Tasks RCU enabled.
+[    0.000000] 	Tracing variant of Tasks RCU enabled.
+[    0.000000] rcu: RCU calculated value of scheduler-enlistment delay is 10 jiffies.
+[    0.000000] NR_IRQS: 16, nr_irqs: 16, preallocated irqs: 16
+[    0.000000] IRQ: Found an INTC at 0x(ptrval) (revision 5.0) with 128 interrupts
+[    0.000000] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.000000] TI gptimer clocksource: always-on /ocp/interconnect@44c00000/segment@200000/target-module@31000
+[    0.000003] sched_clock: 32 bits at 25MHz, resolution 40ns, wraps every 85899345900ns
+[    0.000035] clocksource: dmtimer: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 76450417870 ns
+[    0.000645] TI gptimer clockevent: 25000000 Hz at /ocp/interconnect@48000000/segment@0/target-module@40000
+[    0.002536] Console: colour dummy device 80x30
+[    0.002614] Calibrating delay loop... 597.60 BogoMIPS (lpj=2988032)
+[    0.120769] CPU: Testing write buffer coherency: ok
+[    0.120870] CPU0: Spectre v2: using BPIALL workaround
+[    0.120884] pid_max: default: 32768 minimum: 301
+[    0.121187] Mount-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.121218] Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.125089] RCU Tasks: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    0.125312] RCU Tasks Rude: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    0.125513] RCU Tasks Trace: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    0.125744] Setting up static identity map for 0x80100000 - 0x80100060
+[    0.126263] rcu: Hierarchical SRCU implementation.
+[    0.126278] rcu: 	Max phase no-delay instances is 1000.
+[    0.129098] devtmpfs: initialized
+[    0.168176] VFP support v0.3: implementor 41 architecture 3 part 30 variant c rev 3
+[    0.168620] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns
+[    0.168664] futex hash table entries: 256 (order: 0, 6144 bytes, linear)
+[    0.168969] pinctrl core: initialized pinctrl subsystem
+[    0.171884] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.172753] DMA: preallocated 256 KiB pool for atomic coherent allocations
+[    0.172787] WSYSINIT: create sysfs entries
+[    0.174950] thermal_sys: Registered thermal governor 'step_wise'
+[    0.202131] WAGO WSYSINIT Init: wsysinit_init probed.
+[    0.208107] hw-breakpoint: debug architecture 0x4 unsupported.
+[    0.231860] SCSI subsystem initialized
+[    0.232432] usbcore: registered new interface driver usbfs
+[    0.232545] usbcore: registered new interface driver hub
+[    0.232644] usbcore: registered new device driver usb
+[    0.233238] pps_core: LinuxPPS API ver. 1 registered
+[    0.233252] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+[    0.233295] PTP clock support registered
+[    0.236537] clocksource: Switched to clocksource dmtimer
+[    0.280237] NET: Registered PF_INET protocol family
+[    0.280753] IP idents hash table entries: 8192 (order: 4, 65536 bytes, linear)
+[    0.286963] tcp_listen_portaddr_hash hash table entries: 256 (order: 0, 4096 bytes, linear)
+[    0.287023] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.287049] TCP established hash table entries: 4096 (order: 2, 16384 bytes, linear)
+[    0.287130] TCP bind hash table entries: 4096 (order: 5, 131072 bytes, linear)
+[    0.287452] TCP: Hash tables configured (established 4096 bind 4096)
+[    0.287637] UDP hash table entries: 256 (order: 1, 12288 bytes, linear)
+[    0.287698] UDP-Lite hash table entries: 256 (order: 1, 12288 bytes, linear)
+[    0.288115] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    0.289158] RPC: Registered named UNIX socket transport module.
+[    0.289183] RPC: Registered udp transport module.
+[    0.289191] RPC: Registered tcp transport module.
+[    0.289198] RPC: Registered tcp-with-tls transport module.
+[    0.289206] RPC: Registered tcp NFSv4.1 backchannel transport module.
+[    0.289224] NET: Registered PF_XDP protocol family
+[    0.296676] workingset: timestamp_bits=14 max_order=17 bucket_order=3
+[    0.297585] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+[    0.298339] NFS: Registering the id_resolver key type
+[    0.298425] Key type id_resolver registered
+[    0.298439] Key type id_legacy registered
+[    0.298516] ntfs: driver 2.1.32 [Flags: R/W].
+[    0.298584] fuse: init (API version 7.39)
+[    0.680315] NET: Registered PF_ALG protocol family
+[    0.680375] Key type asymmetric registered
+[    0.680388] Asymmetric key parser 'x509' registered
+[    0.680591] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 249)
+[    0.686649] io scheduler mq-deadline registered
+[    0.727658] loop: module loaded
+[    0.733937] tun: Universal TUN/TAP device driver, 1.6
+[    0.736830] vcan: Virtual CAN interface driver
+[    0.736855] CAN device driver interface
+[    0.737930] PPP generic driver version 2.4.2
+[    0.746765] PPP Deflate Compression module registered
+[    0.746822] PPP MPPE Compression module registered
+[    0.747004] usbcore: registered new interface driver qmi_wwan
+[    0.748900] usbcore: registered new interface driver cdc_wdm
+[    0.749528] usbcore: registered new interface driver uas
+[    0.749667] usbcore: registered new interface driver usb-storage
+[    0.749948] usbcore: registered new interface driver option
+[    0.750018] usbserial: USB Serial support registered for GSM modem (1-port)
+[    0.750106] usbcore: registered new interface driver qcserial
+[    0.750163] usbserial: USB Serial support registered for Qualcomm USB modem
+[    0.750727] i2c_dev: i2c /dev entries driver
+[    0.753031] sdhci: Secure Digital Host Controller Interface driver
+[    0.753053] sdhci: Copyright(c) Pierre Ossman
+[    0.753291] sdhci-pltfm: SDHCI platform and OF driver helper
+[    0.755111] GACT probability on
+[    0.755153] Mirror/redirect action on
+[    0.755266] u32 classifier
+[    0.755274]     Performance counters on
+[    0.755280]     input device check on
+[    0.755286]     Actions configured
+[    0.766795] Initializing XFRM netlink socket
+[    0.766973] NET: Registered PF_INET6 protocol family
+[    0.769539] Segment Routing with IPv6
+[    0.769664] In-situ OAM (IOAM) with IPv6
+[    0.769938] NET: Registered PF_PACKET protocol family
+[    0.769974] NET: Registered PF_KEY protocol family
+[    0.770066] Bridge firewalling registered
+[    0.770489] can: controller area network core
+[    0.770672] NET: Registered PF_CAN protocol family
+[    0.770690] can: raw protocol
+[    0.770706] can: broadcast manager protocol
+[    0.771476] NET: Registered PF_RXRPC protocol family
+[    0.771503] Key type rxrpc registered
+[    0.771513] Key type rxrpc_s registered
+[    0.771639] Key type dns_resolver registered
+[    0.771959] ThumbEE CPU extension supported.
+[    0.771994] Registering SWP/SWPB emulation handler
+[    0.772007] omap_voltage_late_init: Voltage driver support not added
+[    0.955605] /ocp/interconnect@44c00000/segment@200000/target-module@10000/scm@0/pinmux@800: Fixed dependency cycle(s) with /ocp/interconnect@44c00000/segment@200000/target-module@10000/scm@0/pinmux@800/pinmux_gpio1_pins
+[    0.955716] /ocp/interconnect@44c00000/segment@200000/target-module@10000/scm@0/pinmux@800: Fixed dependency cycle(s) with /ocp/interconnect@44c00000/segment@200000/target-module@10000/scm@0/pinmux@800/pinmux_gpio0_pins
+[    0.966855] pinctrl-single 44e10800.pinmux: 142 pins, size 568
+[    0.973258] ti-sysc: probe of 44e31000.target-module failed with error -16
+[    0.987824] omap_wdt: OMAP Watchdog Timer Rev 0x01: initial timeout 30 sec
+[    1.027154] ti-sysc: probe of 48040000.target-module failed with error -16
+[    1.053080] OMAP GPIO hardware version 0.1
+[    1.092672] omap_uart 481aa000.serial: no wakeirq for uart5
+[    1.093358] 481aa000.serial: ttyO5 at MMIO 0x481aa000 (irq = 25, base_baud = 3000000) is a OMAP UART5
+[    1.147247] omap_rng 48310000.rng: Random Number Generator ver. 20
+[    1.147971] random: crng init done
+[    1.236566] davinci_mdio 4a101000.mdio: davinci mdio revision 1.6, bus freq 1000000
+[    1.236617] davinci_mdio 4a101000.mdio: no live phy, scanning all
+[    1.246509] cpsw-switch 4a100000.switch: initialized cpsw ale version 1.4
+[    1.246750] cpsw-switch 4a100000.switch: ALE Table size 1024
+[    1.246932] cpsw-switch 4a100000.switch: cpts: overflow check period 500 (jiffies)
+[    1.246957] cpsw-switch 4a100000.switch: CPTS: ref_clk_freq:250000000 calc_mult:2147483648 calc_shift:29 error:0 nsec/sec
+[    1.247048] cpsw-switch 4a100000.switch: Detected MACID = <MAC>
+[    1.250441] cpsw-switch 4a100000.switch: initialized (regs 0x4a100000, pool size 256) hw_ver:0019010C 1.12 (0)
+[    1.287196] debugfs: Directory '49000000.dma' with parent 'dmaengine' already present!
+[    1.287256] edma 49000000.dma: TI EDMA DMA engine driver
+[    1.302683] omap-gpmc 50000000.gpmc: GPMC revision 6.0
+[    1.302737] gpmc_mem_init: disabling cs 0 mapped at 0x0-0x1000000
+[    1.321763] omap-sham 53100000.sham: hw accel on OMAP rev 4.3
+[    1.322069] omap-sham 53100000.sham: will run requests pump with realtime priority
+[    1.324361] omap-aes 53500000.aes: OMAP AES hw accel rev: 3.2
+[    1.326833] omap-aes 53500000.aes: will run requests pump with realtime priority
+[    1.353699] omap_reset_deassert: timedout waiting for gfx:0
+[    1.361813] ti-sysc: probe of 5600fe00.target-module failed with error -110
+[    1.367327] ti-sysc target-module@4b000000: dts flag should be at module level for ti,no-reset-on-init
+[    1.367359] ti-sysc target-module@4b000000: dts flag should be at module level for ti,no-idle
+[    1.369246] omap_hwmod: debugss: _wait_target_ready failed: -22
+[    1.369282] omap_hwmod: debugss: cannot be enabled for reset (3)
+[    1.369309] omap_hwmod: debugss: _wait_target_ready failed: -22
+[    1.369328] ti-sysc target-module@4b000000:target-module@140000: sysc_runtime_resume_legacy: could not enable: -22
+[    1.370894] hw perfevents: enabled with armv7_cortex_a8 PMU driver, 5 counters available
+[    1.381599] omap_uart 44e09000.serial: no wakeirq for uart0
+[    1.387494] 44e09000.serial: ttyO0 at MMIO 0x44e09000 (irq = 37, base_baud = 3000000) is a OMAP UART0
+[    1.390985] at24 0-0054: supply vcc not found, using dummy regulator
+[    1.417656] at24 0-0054: 65536 byte 24c512 EEPROM, writable, 128 bytes/write
+[    1.428442] rtc-rs5c372 0-0032: set osc adjustment to 0x1f (31)
+[    1.430514] rtc-rs5c372 0-0032: r2221tl found, 24hr
+[    1.436150] rtc-rs5c372 0-0032: registered as rtc0
+[    1.437898] rtc-rs5c372 0-0032: setting system clock to 2026-12-31T01:30:18 UTC (1798680618)
+[    1.447609] leds-pca955x 0-0060: leds-pca955x: Using pca9552 16-bit LED driver at slave address 0x60
+[    1.489287] leds-pca955x 0-0061: leds-pca955x: Using pca9552 16-bit LED driver at slave address 0x61
+[    1.510706] pca953x 0-0070: supply vcc not found, using dummy regulator
+[    1.511096] pca953x 0-0070: using no AI
+[    1.518150] omap_i2c 44e0b000.i2c: bus 0 rev0.11 at 100 kHz
+[    1.519618] of_probe_rs485: rs485en-gpio is active_low
+[    1.519651] of_probe_rs485: rs232 mode enabled
+[    1.526740] 48022000.serial: ttyO1 at MMIO 0x48022000 (irq = 41, base_baud = 3000000) is a OMAP UART1 HWIRQ
+[    1.536760] spi_kbus: PFCxxx-KBUS: Kbus Slave CPU Reset.
+[    1.537139] spi_kbus: kbus_probe: infineon is used
+[    1.547433] spi_kbus: kbus_probe: spi mode set to: 01
+[    1.547459] spi_kbus: probe (0)
+[    1.549975] mdio-gpio 4a100000.switch:gpio_mdio: failed to get alias id
+[    1.553986] sdhci-omap 48060000.mmc: Got CD GPIO
+[    1.554125] sdhci-omap 48060000.mmc: Got WP GPIO
+[    1.554383] sdhci-omap 48060000.mmc: supply pbias not found, using dummy regulator
+[    1.555077] sdhci-omap 48060000.mmc: supply vqmmc not found, using dummy regulator
+[    1.559062] sdhci-omap 481d8000.mmc: supply pbias not found, using dummy regulator
+[    1.559809] sdhci-omap 481d8000.mmc: supply vqmmc not found, using dummy regulator
+[    1.560318] sdhci-omap 481d8000.mmc: using old ti,non-removable property
+[    1.587878] mmc0: SDHCI controller on 48060000.mmc [48060000.mmc] using External DMA
+[    1.592438] mmc1: SDHCI controller on 481d8000.mmc [481d8000.mmc] using External DMA
+[    1.669447] mmc1: new high speed MMC card at address 0001
+[    1.671095] mmcblk1: mmc1:0001 008G30 3.64 GiB
+[    1.681033]  mmcblk1: p1 p2 < p5 p6 p7 p8 p9 p10 p11 >
+[    1.685550] mmcblk1boot0: mmc1:0001 008G30 8.00 MiB
+[    1.687320] ksz8863-switch gpio-0:00: found switch: KSZ8863/KSZ8873, rev 0
+[    1.699439] mmcblk1boot1: mmc1:0001 008G30 8.00 MiB
+[    1.706911] mmcblk1rpmb: mmc1:0001 008G30 4.00 MiB, chardev (244:0)
+[    2.043742] ksz8863-switch gpio-0:00: 1.8V LDO disabled
+[    2.081826] ksz8863-switch gpio-0:00: configuring for fixed/mii link mode
+[    2.081996] ksz8863-switch gpio-0:00: Link is Up - 100Mbps/Full - flow control off
+[    2.087120] ksz8863-switch gpio-0:00 ethX2 (uninitialized): PHY [dsa-0.0:00] driver [Micrel KSZ8851 Ethernet MAC or KSZ886X Switch] (irq=POLL)
+[    2.088837] ksz8863-switch gpio-0:00: nonfatal error -34 setting MTU to 1500 on port 0
+[    2.091347] ksz8863-switch gpio-0:00 ethX1 (uninitialized): PHY [dsa-0.0:01] driver [Micrel KSZ8851 Ethernet MAC or KSZ886X Switch] (irq=POLL)
+[    2.093069] ksz8863-switch gpio-0:00: nonfatal error -34 setting MTU to 1500 on port 1
+[    2.107456] eth0: mtu greater than device maximum
+[    2.107493] cpsw-switch 4a100000.switch eth0: error -22 setting MTU to 1505 to include DSA overhead
+[    2.107522] cpsw-switch 4a100000.switch eth0: entered promiscuous mode
+[    2.107659] DSA: tree 0 setup
+[    2.148333] input: PAC-Operating-Mode-Switch as /devices/platform/PAC-Operating-Mode-Switch/input/input0
+[    2.615989] clk: Disabling unused clocks
+[    2.616344] Warning: unable to open an initial console.
+[    2.723224] EXT4-fs (mmcblk1p7): recovery complete
+[    2.724220] EXT4-fs (mmcblk1p7): mounted filesystem db81f934-bc73-4e64-bcbe-7bdb9e775cfb r/w with ordered data mode. Quota mode: disabled.
+[    2.724286] ext4 filesystem being mounted at /root supports timestamps until 2038-01-19 (0x7fffffff)
+[    2.724398] VFS: Mounted root (ext4 filesystem) on device 179:7.
+[    2.724625] devtmpfs: mounted
+[    2.729522] Freeing unused kernel image (initmem) memory: 1024K
+[    2.730132] Run /sbin/init as init process
+[    2.730140]   with arguments:
+[    2.730147]     /sbin/init
+[    2.730153]   with environment:
+[    2.730157]     HOME=/
+[    2.730162]     TERM=linux
+[    2.730167]     reset_state=POR
+[    4.388324] udevd[121]: starting version 182
+[   15.847258] EXT4-fs (mmcblk1p7): re-mounted db81f934-bc73-4e64-bcbe-7bdb9e775cfb.
+[   19.240847] cpsw-switch 4a100000.switch: starting ndev. mode: dual_mac
+[   19.287259] Generic PHY fixed-0:00: attached PHY driver (mii_bus:phy_addr=fixed-0:00, irq=POLL)
+[   19.287984] cpsw-switch 4a100000.switch eth0: Link is Up - 100Mbps/Full - flow control off
+[   19.487228] br0: port 1(ethX1) entered blocking state
+[   19.487322] br0: port 1(ethX1) entered disabled state
+[   19.487411] ksz8863-switch gpio-0:00 ethX1: entered allmulticast mode
+[   19.487435] cpsw-switch 4a100000.switch eth0: entered allmulticast mode
+[   19.490323] ksz8863-switch gpio-0:00 ethX1: entered promiscuous mode
+[   19.561009] br1: port 1(ethX2) entered blocking state
+[   19.561095] br1: port 1(ethX2) entered disabled state
+[   19.561184] ksz8863-switch gpio-0:00 ethX2: entered allmulticast mode
+[   19.563276] ksz8863-switch gpio-0:00 ethX2: entered promiscuous mode
+[   19.778717] FAT-fs (mmcblk1p1): Volume was not properly unmounted. Some data may be corrupt. Please run fsck.
+[   19.989031] EXT4-fs (mmcblk1p8): recovery complete
+[   19.990068] EXT4-fs (mmcblk1p8): mounted filesystem de630978-e977-4aea-a0ce-970fb2d970a6 r/w with ordered data mode. Quota mode: disabled.
+[   20.063902] EXT4-fs (mmcblk1p6): recovery complete
+[   20.064228] EXT4-fs (mmcblk1p6): mounted filesystem df93930c-f1e1-4d66-80ef-549ab4629d76 r/w with ordered data mode. Quota mode: disabled.
+[   20.064278] ext4 filesystem being mounted at /settings supports timestamps until 2038-01-19 (0x7fffffff)
+[   20.138345] EXT4-fs (mmcblk1p5): recovery complete
+[   20.138673] EXT4-fs (mmcblk1p5): mounted filesystem 2dd76eeb-fab1-4ae0-a2d9-0e5fd8aaa53f r/w with ordered data mode. Quota mode: disabled.
+[   20.138723] ext4 filesystem being mounted at /log supports timestamps until 2038-01-19 (0x7fffffff)
+[   20.653351] ksz8863-switch gpio-0:00 ethX2: configuring for phy/internal link mode
+[   20.691192] ksz8863-switch gpio-0:00 ethX1: configuring for phy/internal link mode
+[   21.813950] ksz8863-switch gpio-0:00 ethX1: Link is Up - 100Mbps/Full - flow control rx/tx
+[   21.815449] br0: port 1(ethX1) entered blocking state
+[   21.815494] br0: port 1(ethX1) entered forwarding state
+[   26.052920] omap_uart_rtu 48022000.serial: Initializing Modbus driver
+[   26.052967] omap_uart_rtu 48022000.serial: Baudrate = 9600, TO_15 = 2862500ns, TO_35 = 5152500ns
+[   26.097898] omap_uart_rtu 48022000.serial: Initializing Modbus driver
+[   26.097945] omap_uart_rtu 48022000.serial: Baudrate = 9600, TO_15 = 2862500ns, TO_35 = 5152500ns
+[   28.048605] php-cgi[1296]: memfd_create() called without MFD_EXEC or MFD_NOEXEC_SEAL set
+[   30.381431] EXT4-fs (mmcblk1p10): mounted filesystem 661f3527-da8a-47a2-87f6-cb1af459fb04 r/w with ordered data mode. Quota mode: disabled.
+[   30.381516] ext4 filesystem being mounted at /mnt/rauc/rootfs.2 supports timestamps until 2038-01-19 (0x7fffffff)
+[   30.435300] EXT4-fs (mmcblk1p10): unmounting filesystem 661f3527-da8a-47a2-87f6-cb1af459fb04.
+[   34.091808] spi_kbus: dma-task pid is 58.
+[  373.617960] ksz8863-switch gpio-0:00 ethX1: Link is Down
+[  373.645555] br0: port 1(ethX1) entered disabled state
+[  430.807728] Micrel KSZ8851 Ethernet MAC or KSZ886X Switch dsa-0.0:01: link up after multiple reads: 2i
+[  430.814532] ksz8863-switch gpio-0:00 ethX1: Link is Up - 100Mbps/Full - flow control rx/tx
+[  430.814648] br0: port 1(ethX1) entered blocking state
+[  430.814678] br0: port 1(ethX1) entered forwarding state
+[  520.248331] ksz8863-switch gpio-0:00 ethX2: Link is Up - 100Mbps/Full - flow control off
+[  520.248453] br1: port 1(ethX2) entered blocking state
+[  520.248486] br1: port 1(ethX2) entered forwarding state
+

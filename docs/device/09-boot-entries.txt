@@ -1,0 +1,141 @@
+== /boot/emmc0
+/boot/emmc0:
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 .
+drwxr-xr-x    7 root     root          1024 Jul 31 21:34 ..
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 loader
+
+/boot/emmc0/loader:
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 .
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 ..
+drwxr-xr-x    2 root     root          1024 Dec  1  2024 entries
+
+/boot/emmc0/loader/entries:
+drwxr-xr-x    2 root     root          1024 Dec  1  2024 .
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 ..
+-rwxr-xr-x    1 root     root           222 Dec  1  2024 PFC-750-811x-100a.conf
+-rwxr-xr-x    1 root     root           212 Dec  1  2024 PFC-750-811x-100b.conf
+-rwxr-xr-x    1 root     root           212 Dec  1  2024 PFC-750-821x-000a.conf
+-rwxr-xr-x    1 root     root           212 Dec  1  2024 PFC-750-821x-000c.conf
+-rwxr-xr-x    1 root     root           212 Dec  1  2024 PFC-750-821x-000e.conf
+-rwxr-xr-x    1 root     root           212 Dec  1  2024 PFC-750-821x-000f.conf
+-rwxr-xr-x    1 root     root           212 Dec  1  2024 PFC-750-821x-0182.conf
+-rwxr-xr-x    1 root     root           212 Dec  1  2024 PFC-750-821x-1004.conf
+-rwxr-xr-x    1 root     root           232 Dec  1  2024 PFC-750-821x-1006.conf
+-rwxr-xr-x    1 root     root           212 Dec  1  2024 PFC-750-821x-1007.conf
+== /boot/emmc1
+/boot/emmc1:
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 .
+drwxr-xr-x    7 root     root          1024 Jul 31 21:34 ..
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 loader
+
+/boot/emmc1/loader:
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 .
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 ..
+drwxr-xr-x    2 root     root          1024 Dec  1  2024 entries
+
+/boot/emmc1/loader/entries:
+drwxr-xr-x    2 root     root          1024 Dec  1  2024 .
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 ..
+-rwxr-xr-x    1 root     root           223 Dec  1  2024 PFC-750-811x-100a.conf
+-rwxr-xr-x    1 root     root           213 Dec  1  2024 PFC-750-811x-100b.conf
+-rwxr-xr-x    1 root     root           213 Dec  1  2024 PFC-750-821x-000a.conf
+-rwxr-xr-x    1 root     root           213 Dec  1  2024 PFC-750-821x-000c.conf
+-rwxr-xr-x    1 root     root           213 Dec  1  2024 PFC-750-821x-000e.conf
+-rwxr-xr-x    1 root     root           213 Dec  1  2024 PFC-750-821x-000f.conf
+-rwxr-xr-x    1 root     root           213 Dec  1  2024 PFC-750-821x-0182.conf
+-rwxr-xr-x    1 root     root           213 Dec  1  2024 PFC-750-821x-1004.conf
+-rwxr-xr-x    1 root     root           233 Dec  1  2024 PFC-750-821x-1006.conf
+-rwxr-xr-x    1 root     root           213 Dec  1  2024 PFC-750-821x-1007.conf
+== /boot/sd
+/boot/sd:
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 .
+drwxr-xr-x    7 root     root          1024 Jul 31 21:34 ..
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 loader
+
+/boot/sd/loader:
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 .
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 ..
+drwxr-xr-x    2 root     root          1024 Dec  1  2024 entries
+
+/boot/sd/loader/entries:
+drwxr-xr-x    2 root     root          1024 Dec  1  2024 .
+drwxr-xr-x    3 root     root          1024 Dec  1  2024 ..
+-rwxr-xr-x    1 root     root           222 Dec  1  2024 PFC-750-811x-100a.conf
+-rwxr-xr-x    1 root     root           212 Dec  1  2024 PFC-750-811x-100b.conf
+-rwxr-xr-x    1 root     root           212 Dec  1  2024 PFC-750-821x-000a.conf
+-rwxr-xr-x    1 root     root           212 Dec  1  2024 PFC-750-821x-000c.conf
+-rwxr-xr-x    1 root     root           212 Dec  1  2024 PFC-750-821x-000e.conf
+-rwxr-xr-x    1 root     root           212 Dec  1  2024 PFC-750-821x-000f.conf
+-rwxr-xr-x    1 root     root           212 Dec  1  2024 PFC-750-821x-0182.conf
+-rwxr-xr-x    1 root     root           212 Dec  1  2024 PFC-750-821x-1004.conf
+-rwxr-xr-x    1 root     root           232 Dec  1  2024 PFC-750-821x-1006.conf
+-rwxr-xr-x    1 root     root           212 Dec  1  2024 PFC-750-821x-1007.conf
+== /boot/emmc0/loader/entries/PFC-750-821x-000c.conf
+title		PFC200 8212
+version		6.6.94
+options		rw root=/dev/mmcblk1p7 rootfstype=ext4 rootwait uio_pdrv_genirq.of_id=uio_pdrv_genirq
+linux		../../../../boot/linux
+devicetree	../../../../boot/am335x-pfc-750_8212.dtb
+== /boot/emmc1/loader/entries/PFC-750-821x-000c.conf
+title		PFC200 8212
+version		6.6.94
+options		rw root=/dev/mmcblk1p10 rootfstype=ext4 rootwait uio_pdrv_genirq.of_id=uio_pdrv_genirq
+linux		../../../../boot/linux
+devicetree	../../../../boot/am335x-pfc-750_8212.dtb
+== /boot/sd/loader/entries/PFC-750-821x-000c.conf
+title		PFC200 8212
+version		6.6.94
+options		rw root=/dev/mmcblk0p2 rootfstype=ext3 rootwait uio_pdrv_genirq.of_id=uio_pdrv_genirq
+linux		../../../../boot/linux
+devicetree	../../../../boot/am335x-pfc-750_8212.dtb
+== devmem?
+chmod
+dd
+devmem
+hexdump
+mknod
+od
+setkeycodes
+uudecode
+uuencode
+xxd
+crw-r-----    1 root     kmem        1,   1 Dec 31 02:30 /dev/mem
+== loader dir
+/boot/loader:
+drwxr-xr-x    2 root     root         16384 Jan  1  1970 .
+drwxr-xr-x    7 root     root          1024 Jul 31 21:34 ..
+-rwxr-xr-x    1 root     root        521637 Jul 31 21:32 barebox.bin.pfc100g2
+-rwxr-xr-x    1 root     root        521861 Jul 31 21:32 barebox.bin.pfc200v3
+-rwxr-xr-x    1 root     root        107088 Jul 31 21:32 mlo
+-rwxr-xr-x    1 root     root        107088 Jul 31 21:32 mlo.pfc100g2
+-rwxr-xr-x    1 root     root        107088 Jul 31 21:32 mlo.pfc200v3
+
+/boot/loader-backup:
+drwxr-xr-x    2 root     root          1024 Jul 31 21:32 .
+drwxr-xr-x    7 root     root          1024 Jul 31 21:34 ..
+-r--------    1 root     root            73 Jul 31 21:32 barebox-compatible-versions
+-rwxr-xr-x    1 root     root        521637 Jul 31 21:32 barebox.bin.pfc100g2
+-rwxr-xr-x    1 root     root        521861 Jul 31 21:32 barebox.bin.pfc200v3
+-rwxr-xr-x    1 root     root        107088 Jul 31 21:32 mlo.pfc100g2
+-rwxr-xr-x    1 root     root        107088 Jul 31 21:32 mlo.pfc200v3
+2b3c2e74cce6b2e8a7987867b539ef52  /boot/loader/barebox.bin.pfc100g2
+0f0dfaa3bb83fd2c9a88ac9dec1d47f3  /boot/loader/barebox.bin.pfc200v3
+cd3e0b8a81a719bc9e4d5d798e4faf1a  /boot/loader/mlo
+82d3aee760c239e2e8ccdd8b3b7c38b1  /boot/loader/mlo.pfc100g2
+cd3e0b8a81a719bc9e4d5d798e4faf1a  /boot/loader/mlo.pfc200v3
+a69a33c1896d31a4c7fe1ba4ab116f1e  /boot/loader-backup/barebox-compatible-versions
+2b3c2e74cce6b2e8a7987867b539ef52  /boot/loader-backup/barebox.bin.pfc100g2
+0f0dfaa3bb83fd2c9a88ac9dec1d47f3  /boot/loader-backup/barebox.bin.pfc200v3
+82d3aee760c239e2e8ccdd8b3b7c38b1  /boot/loader-backup/mlo.pfc100g2
+cd3e0b8a81a719bc9e4d5d798e4faf1a  /boot/loader-backup/mlo.pfc200v3
+== nvmem size
+drwxr-xr-x    3 root     root             0 Dec 31 02:30 0-00540
+lrwxrwxrwx    1 root     root             0 Dec 31 02:48 driver -> ../../../../../../../../../bus/i2c/drivers/at24
+-rw-------    1 root     root         65536 Dec 31 02:30 eeprom
+-r--r--r--    1 root     root          4096 Dec 31 02:48 modalias
+-r--r--r--    1 root     root          4096 Dec 31 02:48 name
+lrwxrwxrwx    1 root     root             0 Dec 31 02:56 of_node -> ../../../../../../../../../firmware/devicetree/base/ocp/interconnect@44c00000/segment@200000/target-module@b000/i2c@0/at24cs128n@54
+drwxr-xr-x    2 root     root             0 Dec 31 02:30 power
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 subsystem -> ../../../../../../../../../bus/i2c
+lrwxrwxrwx    1 root     root             0 Dec 31 02:56 supplier:regulator:regulator.0 -> ../../../../../../../../virtual/devlink/regulator:regulator.0--i2c:0-0054
+-rw-r--r--    1 root     root          4096 Dec 31 02:30 uevent

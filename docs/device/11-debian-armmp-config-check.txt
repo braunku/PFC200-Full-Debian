@@ -1,0 +1,46 @@
+SOC_AM33XX                         y
+ARCH_OMAP2PLUS                     y
+PREEMPT                            
+PREEMPT_RT                         
+PREEMPT_DYNAMIC                    
+HZ                                 250
+TI_CPSW                            m
+TI_CPSW_SWITCHDEV                  m
+NET_DSA                            m
+NET_DSA_MICROCHIP_KSZ_COMMON       m
+NET_DSA_MICROCHIP_KSZ8863_SMI      
+NET_DSA_TAG_KSZ                    m
+MDIO_GPIO                          
+MDIO_BITBANG                       m
+MICREL_PHY                         m
+MMC_SDHCI_OMAP                     m
+MMC_OMAP_HS                        m
+MFD_TPS65218                       
+REGULATOR_TPS65218                 
+REGULATOR_FIXED_VOLTAGE            y
+RTC_DRV_RS5C372                    
+LEDS_PCA955X                       m
+GPIO_PCA953X                       m
+GPIO_PCF857X                       m
+EEPROM_AT24                        m
+OMAP_WATCHDOG                      m
+GPIO_WATCHDOG                      
+WATCHDOG_HANDLE_BOOT_ENABLED       y
+SERIAL_8250_OMAP                   
+SERIAL_8250_OMAP_TTYO_FIXUP        
+SERIAL_OMAP                        y
+SPI_OMAP24XX                       m
+SPI_SPIDEV                         y
+UIO_PDRV_GENIRQ                    
+OMAP_GPMC                          y
+KEYBOARD_GPIO                      y
+TI_EDMA                            y
+I2C_OMAP                           y
+PINCTRL_SINGLE                     y
+CPUFREQ_DT                         m
+ARM_TI_CPUFREQ                     y
+HW_RANDOM_OMAP                     m
+DEVMEM                             y
+EXT4_FS                            m
+BRIDGE                             m
+GPIO_CDEV                          y

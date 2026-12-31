@@ -1,0 +1,394 @@
+$ ip addr
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/loopback <MAC> brd <MAC>
+    inet 127.0.0.1/8 scope host lo
+       valid_lft forever preferred_lft forever
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP group default qlen 1000
+    link/ether <MAC> brd <MAC>
+3: ethX2@eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue master br1 state UP group default qlen 1000
+    link/ether <MAC> brd <MAC> permaddr <MAC>
+4: ethX1@eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue master br0 state UP group default qlen 1000
+    link/ether <MAC> brd <MAC>
+5: br0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether <MAC> brd <MAC>
+    inet 192.168.1.17/24 brd 192.168.1.255 scope global br0
+       valid_lft forever preferred_lft forever
+6: br1: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether <MAC> brd <MAC>
+    inet 192.168.4.84/22 brd 192.168.7.255 scope global br1
+       valid_lft forever preferred_lft forever
+
+$ ip route
+default via 192.168.4.1 dev br1 proto dhcp metric 10 
+192.168.1.0/24 dev br0 proto kernel scope link src 192.168.1.17 
+192.168.4.0/22 dev br1 proto kernel scope link src 192.168.4.84 
+224.0.0.0/3 dev br1 scope link 
+224.0.0.0/3 dev br0 scope link 
+
+$ ip -d link
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000
+    link/loopback <MAC> brd <MAC> promiscuity 0 allmulti 0 minmtu 0 maxmtu 0 addrgenmode eui64 numtxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <MAC> brd <MAC> promiscuity 4 allmulti 2 minmtu 68 maxmtu 1500 addrgenmode eui64 numtxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 portname p2 switchid <SWITCH_ID> parentbus platform parentdev 4a100000.switch 
+3: ethX2@eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue master br1 state UP mode DEFAULT group default qlen 1000
+    link/ether <MAC> brd <MAC> permaddr <MAC> promiscuity 1 allmulti 1 minmtu 68 maxmtu 1894 
+    dsa conduit eth0 
+    bridge_slave state forwarding priority 32 cost 100 hairpin off guard off root_block off fastleave off learning on flood on port_id 0x8001 port_no 0x1 designated_port 32769 designated_cost 0 designated_bridge 8000.<MAC> designated_root 8000.<MAC> hold_timer    0.00 message_age_timer    0.00 forward_delay_timer    0.00 topology_change_ack 0 config_pending 0 proxy_arp off proxy_arp_wifi off mcast_router 1 mcast_fast_leave off mcast_flood on bcast_flood on mcast_to_unicast off neigh_suppress off neigh_vlan_suppress off group_fwd_mask 0 group_fwd_mask_str 0x0 vlan_tunnel off isolated off locked off mab off addrgenmode eui64 numtxqueues 4 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 portname p0 switchid 00000000 parentbus mdio_bus parentdev gpio-0:00 
+4: ethX1@eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue master br0 state UP mode DEFAULT group default qlen 1000
+    link/ether <MAC> brd <MAC> promiscuity 1 allmulti 1 minmtu 68 maxmtu 1894 
+    dsa conduit eth0 
+    bridge_slave state forwarding priority 32 cost 100 hairpin off guard off root_block off fastleave off learning on flood on port_id 0x8001 port_no 0x1 designated_port 32769 designated_cost 0 designated_bridge 8000.<MAC> designated_root 8000.<MAC> hold_timer    0.00 message_age_timer    0.00 forward_delay_timer    0.00 topology_change_ack 0 config_pending 0 proxy_arp off proxy_arp_wifi off mcast_router 1 mcast_fast_leave off mcast_flood on bcast_flood on mcast_to_unicast off neigh_suppress off neigh_vlan_suppress off group_fwd_mask 0 group_fwd_mask_str 0x0 vlan_tunnel off isolated off locked off mab off addrgenmode eui64 numtxqueues 4 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 portname p1 switchid 00000000 parentbus mdio_bus parentdev gpio-0:00 
+5: br0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default qlen 1000
+    link/ether <MAC> brd <MAC> promiscuity 0 allmulti 0 minmtu 68 maxmtu 65535 
+    bridge forward_delay 1500 hello_time 200 max_age 2000 ageing_time 30000 stp_state 0 priority 32768 vlan_filtering 0 bridge_id 8000.<MAC> designated_root 8000.<MAC> root_port 0 root_path_cost 0 topology_change 0 topology_change_detected 0 hello_timer    0.00 tcn_timer    0.00 topology_change_timer    0.00 gc_timer  222.82 group_fwd_mask 0 group_address <MAC> mcast_snooping 1 no_linklocal_learn 0 mcast_vlan_snooping 0 mst_enabled 0 mcast_router 1 mcast_query_use_ifaddr 0 mcast_querier 0 mcast_hash_elasticity 16 mcast_hash_max 4096 mcast_last_member_count 2 mcast_startup_query_count 2 mcast_last_member_interval 100 mcast_membership_interval 26000 mcast_querier_interval 25500 mcast_query_interval 12500 mcast_query_response_interval 1000 mcast_startup_query_interval 3125 mcast_stats_enabled 0 mcast_igmp_version 2 mcast_mld_version 1 nf_call_iptables 0 nf_call_ip6tables 0 nf_call_arptables 0 addrgenmode eui64 numtxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 
+6: br1: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default qlen 1000
+    link/ether <MAC> brd <MAC> promiscuity 0 allmulti 0 minmtu 68 maxmtu 65535 
+    bridge forward_delay 1500 hello_time 200 max_age 2000 ageing_time 30000 stp_state 0 priority 32768 vlan_filtering 0 bridge_id 8000.<MAC> designated_root 8000.<MAC> root_port 0 root_path_cost 0 topology_change 0 topology_change_detected 0 hello_timer    0.00 tcn_timer    0.00 topology_change_timer    0.00 gc_timer   14.03 group_fwd_mask 0 group_address <MAC> mcast_snooping 1 no_linklocal_learn 0 mcast_vlan_snooping 0 mst_enabled 0 mcast_router 1 mcast_query_use_ifaddr 0 mcast_querier 0 mcast_hash_elasticity 16 mcast_hash_max 4096 mcast_last_member_count 2 mcast_startup_query_count 2 mcast_last_member_interval 100 mcast_membership_interval 26000 mcast_querier_interval 25500 mcast_query_interval 12500 mcast_query_response_interval 1000 mcast_startup_query_interval 3125 mcast_stats_enabled 0 mcast_igmp_version 2 mcast_mld_version 1 nf_call_iptables 0 nf_call_ip6tables 0 nf_call_arptables 0 addrgenmode eui64 numtxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 
+
+$ cat /etc/resolv.conf
+search localdomain.lan
+nameserver 209.18.47.62
+nameserver 8.8.8.8
+nameserver 209.18.47.63
+
+$ ls -l /sys/bus/i2c/devices /sys/bus/spi/devices /sys/bus/mdio_bus/devices /sys/bus/usb/devices /sys/class/leds /sys/class/tty /sys/class/gpio /sys/class/uio /sys/class/rtc /sys/class/watchdog /sys/class/net /sys/bus/platform/drivers
+/sys/bus/i2c/devices:
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 0-0024 -> ../../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0024
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 0-0032 -> ../../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0032
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 0-0054 -> ../../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0054
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 0-0060 -> ../../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0060
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 0-0061 -> ../../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0061
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 0-0070 -> ../../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0070
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 i2c-0 -> ../../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0
+
+/sys/bus/mdio_bus/devices:
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 dsa-0.0:00 -> ../../../devices/platform/ocp/4a000000.interconnect/4a000000.interconnect:segment@0/4a101200.target-module/4a100000.switch/4a100000.switch:gpio_mdio/mdio_bus/gpio-0/gpio-0:00/mdio_bus/dsa-0.0/dsa-0.0:00
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 dsa-0.0:01 -> ../../../devices/platform/ocp/4a000000.interconnect/4a000000.interconnect:segment@0/4a101200.target-module/4a100000.switch/4a100000.switch:gpio_mdio/mdio_bus/gpio-0/gpio-0:00/mdio_bus/dsa-0.0/dsa-0.0:01
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 fixed-0:00 -> ../../../devices/platform/Fixed MDIO bus.0/mdio_bus/fixed-0/fixed-0:00
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 gpio-0:00 -> ../../../devices/platform/ocp/4a000000.interconnect/4a000000.interconnect:segment@0/4a101200.target-module/4a100000.switch/4a100000.switch:gpio_mdio/mdio_bus/gpio-0/gpio-0:00
+
+/sys/bus/platform/drivers:
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 alarmtimer
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 am335x-control-usb
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 am335x-phy-driver
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 armv7-pmu
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 c_can_platform
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 cppi41-dma-engine
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 cpsw
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 cpsw-switch
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 cpufreq-dt
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 davinci_emac
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 davinci_mdio
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 ecap
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 edma
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 edma3-tptc
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 ehci-omap
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 ehrpwm
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 gen_nand
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 gpio-clk
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 gpio-keys
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 gpio-wdt
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 leds-gpio
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 mdio-gpio
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 musb-dsps
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 musb-hdrc
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 musb-omap2430
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 of_fixed_clk
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 of_fixed_factor_clk
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 ohci-platform
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap-aes
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap-control-phy
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap-cpufreq
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap-des
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap-dma-engine
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap-elm
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap-gpmc
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap-ocp2scp
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap-sham
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap-usb2
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap2-nand
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap2_mcspi
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap3-rom-rng
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap_gpio
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap_hsmmc
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap_i2c
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap_l3_noc
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap_l3_smx
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap_prm
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap_rng
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap_timer
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap_uart
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap_uart_rtu
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 omap_wdt
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 pbias-regulator
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 phy-gmii-sel
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 pinctrl-single
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 pwmss
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 pwrseq_emmc
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 pwrseq_simple
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 reg-dummy
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 reg-fixed-voltage
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 sdhci-omap
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 simple-pm-bus
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 sn74lv165a
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 syscon
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 ti-cpufreq
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 ti-dma-crossbar
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 ti-soc-thermal
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 ti-sysc
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 ti_am3359-tscadc
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 ti_hecc
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 ti_opp_supply
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 tps65218-pmic
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 tps65910-pmic
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 twl4030_gpio
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 twl4030_power
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 uio_pdrv_genirq
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 usb_phy_generic
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 usbhs_omap
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 usbhs_tll
+drwxr-xr-x    2 root     root             0 Dec 31 02:48 wsysinit-drv
+
+/sys/bus/spi/devices:
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 spi0.0 -> ../../../devices/platform/ocp/48000000.interconnect/48000000.interconnect:segment@0/48030000.target-module/48030000.spi/spi_master/spi0/spi0.0
+
+/sys/bus/usb/devices:
+
+/sys/class/gpio:
+--w-------    1 root     root          4096 Dec 31 02:30 export
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 gpiochip512 -> ../../devices/platform/ocp/48000000.interconnect/48000000.interconnect:segment@0/4804c000.target-module/4804c000.gpio/gpio/gpiochip512
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 gpiochip544 -> ../../devices/platform/ocp/48000000.interconnect/48000000.interconnect:segment@100000/481ac000.target-module/481ac000.gpio/gpio/gpiochip544
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 gpiochip576 -> ../../devices/platform/ocp/48000000.interconnect/48000000.interconnect:segment@100000/481ae000.target-module/481ae000.gpio/gpio/gpiochip576
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 gpiochip608 -> ../../devices/platform/ocp/50000000.target-module/50000000.gpmc/gpio/gpiochip608
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 gpiochip610 -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e07000.target-module/44e07000.gpio/gpio/gpiochip610
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 gpiochip642 -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0070/gpio/gpiochip642
+--w-------    1 root     root          4096 Dec 31 02:30 unexport
+
+/sys/class/leds:
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 mmc0:: -> ../../devices/platform/ocp/48000000.interconnect/48000000.interconnect:segment@0/480602fc.target-module/48060000.mmc/leds/mmc0::
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 mmc1:: -> ../../devices/platform/ocp/48000000.interconnect/48000000.interconnect:segment@100000/481d82fc.target-module/481d8000.mmc/leds/mmc1::
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:io-green -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0060/leds/pca955x:io-green
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:io-red -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0060/leds/pca955x:io-red
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:ms-green -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0060/leds/pca955x:ms-green
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:ms-red -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0060/leds/pca955x:ms-red
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:ns-green -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0060/leds/pca955x:ns-green
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:ns-red -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0060/leds/pca955x:ns-red
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:run-green -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0060/leds/pca955x:run-green
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:run-red -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0060/leds/pca955x:run-red
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:sys-green -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0060/leds/pca955x:sys-green
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:sys-over-red -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0060/leds/pca955x:sys-over-red
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:sys-red -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0060/leds/pca955x:sys-red
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:u1-green -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0061/leds/pca955x:u1-green
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:u1-red -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0061/leds/pca955x:u1-red
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:u2-green -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0061/leds/pca955x:u2-green
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:u2-red -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0061/leds/pca955x:u2-red
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:u3-green -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0061/leds/pca955x:u3-green
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:u3-red -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0061/leds/pca955x:u3-red
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:u4-green -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0061/leds/pca955x:u4-green
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:u4-red -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0061/leds/pca955x:u4-red
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:u5-green -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0061/leds/pca955x:u5-green
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:u5-red -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0061/leds/pca955x:u5-red
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:u6-green -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0061/leds/pca955x:u6-green
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:u6-red -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0061/leds/pca955x:u6-red
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:u7-green -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0060/leds/pca955x:u7-green
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 pca955x:u7-red -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0060/leds/pca955x:u7-red
+
+/sys/class/net:
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 br0 -> ../../devices/virtual/net/br0
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 br1 -> ../../devices/virtual/net/br1
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 eth0 -> ../../devices/platform/ocp/4a000000.interconnect/4a000000.interconnect:segment@0/4a101200.target-module/4a100000.switch/net/eth0
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 ethX1 -> ../../devices/platform/ocp/4a000000.interconnect/4a000000.interconnect:segment@0/4a101200.target-module/4a100000.switch/4a100000.switch:gpio_mdio/mdio_bus/gpio-0/gpio-0:00/net/ethX1
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 ethX2 -> ../../devices/platform/ocp/4a000000.interconnect/4a000000.interconnect:segment@0/4a101200.target-module/4a100000.switch/4a100000.switch:gpio_mdio/mdio_bus/gpio-0/gpio-0:00/net/ethX2
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 lo -> ../../devices/virtual/net/lo
+
+/sys/class/rtc:
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 rtc0 -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e0b000.target-module/44e0b000.i2c/i2c-0/0-0032/rtc/rtc0
+
+/sys/class/tty:
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 console -> ../../devices/virtual/tty/console
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 ptmx -> ../../devices/virtual/tty/ptmx
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty -> ../../devices/virtual/tty/tty
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty0 -> ../../devices/virtual/tty/tty0
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty1 -> ../../devices/virtual/tty/tty1
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty10 -> ../../devices/virtual/tty/tty10
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty11 -> ../../devices/virtual/tty/tty11
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty12 -> ../../devices/virtual/tty/tty12
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty13 -> ../../devices/virtual/tty/tty13
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty14 -> ../../devices/virtual/tty/tty14
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty15 -> ../../devices/virtual/tty/tty15
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty16 -> ../../devices/virtual/tty/tty16
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty17 -> ../../devices/virtual/tty/tty17
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty18 -> ../../devices/virtual/tty/tty18
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty19 -> ../../devices/virtual/tty/tty19
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty2 -> ../../devices/virtual/tty/tty2
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty20 -> ../../devices/virtual/tty/tty20
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty21 -> ../../devices/virtual/tty/tty21
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty22 -> ../../devices/virtual/tty/tty22
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty23 -> ../../devices/virtual/tty/tty23
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty24 -> ../../devices/virtual/tty/tty24
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty25 -> ../../devices/virtual/tty/tty25
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty26 -> ../../devices/virtual/tty/tty26
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty27 -> ../../devices/virtual/tty/tty27
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty28 -> ../../devices/virtual/tty/tty28
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty29 -> ../../devices/virtual/tty/tty29
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty3 -> ../../devices/virtual/tty/tty3
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty30 -> ../../devices/virtual/tty/tty30
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty31 -> ../../devices/virtual/tty/tty31
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty32 -> ../../devices/virtual/tty/tty32
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty33 -> ../../devices/virtual/tty/tty33
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty34 -> ../../devices/virtual/tty/tty34
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty35 -> ../../devices/virtual/tty/tty35
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty36 -> ../../devices/virtual/tty/tty36
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty37 -> ../../devices/virtual/tty/tty37
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty38 -> ../../devices/virtual/tty/tty38
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty39 -> ../../devices/virtual/tty/tty39
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty4 -> ../../devices/virtual/tty/tty4
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty40 -> ../../devices/virtual/tty/tty40
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty41 -> ../../devices/virtual/tty/tty41
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty42 -> ../../devices/virtual/tty/tty42
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty43 -> ../../devices/virtual/tty/tty43
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty44 -> ../../devices/virtual/tty/tty44
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty45 -> ../../devices/virtual/tty/tty45
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty46 -> ../../devices/virtual/tty/tty46
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty47 -> ../../devices/virtual/tty/tty47
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty48 -> ../../devices/virtual/tty/tty48
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty49 -> ../../devices/virtual/tty/tty49
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty5 -> ../../devices/virtual/tty/tty5
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty50 -> ../../devices/virtual/tty/tty50
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty51 -> ../../devices/virtual/tty/tty51
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty52 -> ../../devices/virtual/tty/tty52
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty53 -> ../../devices/virtual/tty/tty53
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty54 -> ../../devices/virtual/tty/tty54
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty55 -> ../../devices/virtual/tty/tty55
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty56 -> ../../devices/virtual/tty/tty56
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty57 -> ../../devices/virtual/tty/tty57
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty58 -> ../../devices/virtual/tty/tty58
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty59 -> ../../devices/virtual/tty/tty59
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty6 -> ../../devices/virtual/tty/tty6
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty60 -> ../../devices/virtual/tty/tty60
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty61 -> ../../devices/virtual/tty/tty61
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty62 -> ../../devices/virtual/tty/tty62
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty63 -> ../../devices/virtual/tty/tty63
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty7 -> ../../devices/virtual/tty/tty7
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty8 -> ../../devices/virtual/tty/tty8
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 tty9 -> ../../devices/virtual/tty/tty9
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 ttyO0 -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e09050.target-module/44e09000.serial/tty/ttyO0
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 ttyO1 -> ../../devices/platform/ocp/48000000.interconnect/48000000.interconnect:segment@0/48022050.target-module/48022000.serial/tty/ttyO1
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 ttyO5 -> ../../devices/platform/ocp/48000000.interconnect/48000000.interconnect:segment@100000/481aa050.target-module/481aa000.serial/tty/ttyO5
+
+/sys/class/uio:
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 uio0 -> ../../devices/platform/1000000.UIO_NVRAM/uio/uio0
+
+/sys/class/watchdog:
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 watchdog0 -> ../../devices/platform/ocp/44c00000.interconnect/44c00000.interconnect:segment@200000/44e35000.target-module/44e35000.wdt/watchdog/watchdog0
+lrwxrwxrwx    1 root     root             0 Dec 31 02:30 watchdog1 -> ../../devices/platform/watchdog/watchdog/watchdog1
+
+/sys/bus/i2c/devices/0-0024 name=tps65218 of:Ntps65218T(null)Cti,tps65218  drv=../../../../../../../../../bus/i2c/drivers/tps65218
+/sys/bus/i2c/devices/0-0032 name=r2221tl of:Nrtc_r2221tT(null)Cricoh,r2221tl  drv=../../../../../../../../../bus/i2c/drivers/rtc-rs5c372
+/sys/bus/i2c/devices/0-0054 name=24c512 of:Nat24cs128nT(null)Catmel,24c512  drv=../../../../../../../../../bus/i2c/drivers/at24
+/sys/bus/i2c/devices/0-0060 name=pca9552 of:Npca9552T(null)Cnxp,pca9552  drv=../../../../../../../../../bus/i2c/drivers/leds-pca955x
+/sys/bus/i2c/devices/0-0061 name=pca9552 of:Npca9552T(null)Cnxp,pca9552  drv=../../../../../../../../../bus/i2c/drivers/leds-pca955x
+/sys/bus/i2c/devices/0-0070 name=pca9554 of:Npca9554T(null)Cnxp,pca9554  drv=../../../../../../../../../bus/i2c/drivers/pca953x
+/sys/bus/i2c/devices/i2c-0 name=OMAP I2C adapter  drv=
+/sys/bus/spi/devices/spi0.0 name=spi:spi-kbus  drv=../../../../../../../../../../bus/spi/drivers/kbus-cpu
+/sys/bus/mdio_bus/devices/dsa-0.0:00 name= drv=../../../../../../../../../../../../../../bus/mdio_bus/drivers/Micrel KSZ8851 Ethernet MAC or KSZ886X Switch
+/sys/bus/mdio_bus/devices/dsa-0.0:01 name= drv=../../../../../../../../../../../../../../bus/mdio_bus/drivers/Micrel KSZ8851 Ethernet MAC or KSZ886X Switch
+/sys/bus/mdio_bus/devices/fixed-0:00 name= drv=../../../../../../bus/mdio_bus/drivers/Generic PHY
+/sys/bus/mdio_bus/devices/gpio-0:00 name= drv=../../../../../../../../../../../bus/mdio_bus/drivers/ksz8863-switch
+$ cat /proc/tty/drivers
+/dev/tty             /dev/tty        5       0 system:/dev/tty
+/dev/console         /dev/console    5       1 system:console
+/dev/ptmx            /dev/ptmx       5       2 system
+/dev/vc/0            /dev/vc/0       4       0 system:vtmaster
+usbserial            /dev/ttyUSB   188 0-511 serial
+OMAP-SERIAL-RTU      /dev/ttyO     247 0-5 serial
+OMAP-SERIAL          /dev/ttyO     248 0-9 serial
+pty_slave            /dev/pts      136 0-1048575 pty:slave
+pty_master           /dev/ptm      128 0-1048575 pty:master
+unknown              /dev/tty        4 1-63 console
+
+$ sh -c cat /proc/tty/driver/*
+serinfo:1.0 driver revision:
+0: uart:OMAP UART0 mmio:0x44E09000 irq:37 tx:0 rx:0 RTS|CTS|DTR|DSR
+5: uart:OMAP UART5 mmio:0x481AA000 irq:25 tx:16902 rx:8 CTS|DSR
+serinfo:1.0 driver revision:
+1: uart:OMAP UART1 HWIRQ mmio:0x48022000 irq:41 tx:0 rx:0 DSR|CD|RI
+usbserinfo:1.0 driver:2.0
+
+$ sh -c for l in /sys/class/leds/*; do echo "$l $(cat $l/brightness) $(cat $l/trigger)"; done
+/sys/class/leds/mmc0:: 0 none kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient [mmc0] mmc1
+/sys/class/leds/mmc1:: 0 none kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 [mmc1]
+/sys/class/leds/pca955x:io-green 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:io-red 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:ms-green 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:ms-red 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:ns-green 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:ns-red 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:run-green 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:run-red 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:sys-green 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:sys-over-red 255 none kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat [default-on] transient mmc0 mmc1
+/sys/class/leds/pca955x:sys-red 255 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:u1-green 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:u1-red 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:u2-green 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:u2-red 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:u3-green 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:u3-red 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:u4-green 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:u4-red 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:u5-green 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:u5-red 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:u6-green 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:u6-red 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:u7-green 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+/sys/class/leds/pca955x:u7-red 0 [none] kbd-scrolllock kbd-numlock kbd-capslock kbd-kanalock kbd-shiftlock kbd-altgrlock kbd-ctrllock kbd-altlock kbd-shiftllock kbd-shiftrlock kbd-ctrlllock kbd-ctrlrlock timer oneshot heartbeat default-on transient mmc0 mmc1
+
+$ cat /sys/kernel/debug/gpio
+cat: can't open '/sys/kernel/debug/gpio': No such file or directory
+[exit 1]
+
+$ sh -c for w in /sys/class/watchdog/*; do echo $w; cat $w/identity $w/timeout $w/state $w/nowayout; done
+/sys/class/watchdog/watchdog0
+OMAP Watchdog
+30
+inactive
+0
+/sys/class/watchdog/watchdog1
+GPIO Watchdog
+60
+inactive
+0
+
+$ sh -c for t in /sys/class/rtc/*; do cat $t/name $t/time $t/date; done
+rtc-rs5c372 0-0032
+01:48:59
+2026-12-31
+
+$ sh -c cat /sys/class/net/*/device/uevent; for n in /sys/class/net/*; do echo $n $(cat $n/operstate) $(cat $n/phys_port_name $n/phys_switch_id 2>/dev/null); done
+DRIVER=cpsw-switch
+OF_NAME=switch
+OF_FULLNAME=/ocp/interconnect@4a000000/segment@0/target-module@100000/switch@0
+OF_COMPATIBLE_0=ti,am335x-cpsw-switch
+OF_COMPATIBLE_1=ti,cpsw-switch
+OF_COMPATIBLE_N=2
+MODALIAS=of:NswitchT(null)Cti,am335x-cpsw-switchCti,cpsw-switch
+DRIVER=ksz8863-switch
+OF_NAME=switch
+OF_FULLNAME=/ocp/interconnect@4a000000/segment@0/target-module@100000/switch@0/gpio_mdio/switch@0
+OF_COMPATIBLE_0=microchip,ksz8863
+OF_COMPATIBLE_N=1
+MODALIAS=of:NswitchT(null)Cmicrochip,ksz8863
+DRIVER=ksz8863-switch
+OF_NAME=switch
+OF_FULLNAME=/ocp/interconnect@4a000000/segment@0/target-module@100000/switch@0/gpio_mdio/switch@0
+OF_COMPATIBLE_0=microchip,ksz8863
+OF_COMPATIBLE_N=1
+MODALIAS=of:NswitchT(null)Cmicrochip,ksz8863
+/sys/class/net/br0 up
+/sys/class/net/br1 up
+/sys/class/net/eth0 up p2 <SWITCH_ID>
+/sys/class/net/ethX1 up p1 00000000
+/sys/class/net/ethX2 up p0 00000000
+/sys/class/net/lo unknown
+
