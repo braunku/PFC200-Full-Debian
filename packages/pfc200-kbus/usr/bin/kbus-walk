@@ -1,15 +1,17 @@
 #!/usr/bin/python3
-"""Switch the first 8 outputs on one after another. Usage: kbus-walk [laps]"""
+"""kbus-walk [laps]   Switch every digital output on, one after another, channel 1 first.
+
+The I/O service must be stopped: systemctl stop pfc200-iod"""
 import sys, kbus
-b = kbus.KBus()
-print('modules', b.count, 'bytes', b.size, 'mux', b.mux, 'bits/kind', b.modules())
-print('all off', b.hold(0.5), b.status())
+if len(sys.argv) > 2 or len(sys.argv) == 2 and not sys.argv[1].isdigit(): sys.exit(__doc__)
+try: b = kbus.KBus()
+except OSError as e: sys.exit(f'kbus-walk: {e}')
+for i, m in enumerate(b.modules): print(f'module {i + 1}: {kbus.module_id(m):#06x}, {m["bits"]} bits')
+n = b.out_bits - b.out_first
 try:
     for lap in range(int(sys.argv[1]) if len(sys.argv) > 1 else 1):
-        for ch in range(8):
-            b.out[0] = 1 << ch
-            n, r = b.hold(0.5)
-            if lap == 0: print('channel', ch + 1, 'cycles', n, 'returned', r.hex(), 'status', b.status()[:9])
-    b.out[0] = 0xff; print('all on', b.hold(2), b.status())
+        for ch in range(n):
+            print('digital output', ch + 1); b.clear(); b.set_bit(ch, 1); b.hold(0.5)
 finally:
-    b.out[:] = bytes(b.size); print('all off', b.hold(0.5), b.status())
+    b.clear(); b.hold(0.1)
+print('bus errors', b.status()[5:])

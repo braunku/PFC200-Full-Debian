@@ -3,9 +3,11 @@ set -e
 if [ "$1" = configure ]; then
 	install -d -m 700 /var/lib/pfc200-kbus
 	[ -n "$2" ] || systemctl enable pfc200-kbus >/dev/null 2>&1 || true
+	if [ -z "$2" ] || dpkg --compare-versions "$2" lt 1.1; then systemctl enable pfc200-iod >/dev/null 2>&1 || true; fi
 	if [ -d /run/systemd/system ]; then
 		systemctl daemon-reload || true
 		udevadm control --reload || true
 		udevadm trigger --name-match=kbus0 || true
+		systemctl restart pfc200-iod || true
 	fi
 fi

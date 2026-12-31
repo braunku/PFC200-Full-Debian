@@ -1,0 +1,432 @@
+#!/usr/bin/python3 -I
+"""pfc200-iod: owns the I/O module bus, keeps it cycling, and shares the process image.
+
+Clients: a JSON socket for local programs (/run/pfc200-iod.sock) and, when switched on, a Modbus TCP
+server that looks like a WAGO 750 Ethernet coupler. --simulate FILE runs without hardware."""
+import asyncio, glob, json, os, signal, struct, subprocess, sys, threading, time
+import kbus, kbus_map
+
+VERSION = (1, 1)
+SOCKET = os.environ.get('PFC200_IOD_SOCKET', '/run/pfc200-iod.sock')
+CONFIG = os.environ.get('PFC200_IOD_CONFIG', '/etc/pfc200/io.json')
+DEFAULTS = {'modbus': False, 'port': 502, 'cycle_ms': 10, 'item': 8212, 'max_clients': 10,
+            'watchdog': {'time': 0, 'mask': 0, 'mask2': 0, 'close': 0}}
+MANUAL_TIMEOUT = 15
+
+
+class SimBus(kbus.Image):
+    """Modules from a JSON file, laid out like the real frame. Inputs count, analog outputs return on inputs."""
+    def __init__(self, path):
+        self.modules = []; pos = 2
+        for m in json.load(open(path)):
+            d = dict.fromkeys(('pos', 'bits', 'kind', 'r10', 'r11', 'r12', 'r13', 'r33', 'r30', 'r8'), 0)
+            d.update(m); d['pos'] = pos; pos += d['bits']; self.modules.append(d)
+        self.count, self.mux, self.size, self.t0 = len(self.modules), 1, (pos + 6 + 15) // 16 * 2, time.monotonic()
+        self.setup(6)
+    def status(self): return (self.count, self.size, 6, 1, 10, 0, 0, 0, 0)
+    def close(self): pass
+    def exchange(self):
+        n = int((time.monotonic() - self.t0) * 2); r = bytearray(len(self.tx))
+        for b, (i, m) in self._in.items():
+            v = n >> (b - self.in_first) & 1 if b >= self.in_first else (2000 + 400 * (b // 16) + n % 50 * 8) >> b % 16 & 1
+            if v: r[i] |= m
+        self.rx = bytes(r); return self.rx
+
+
+class Bus(threading.Thread):
+    """The only code that talks to the bus. Everything else changes the image under self.lock."""
+    def __init__(self, config, simulate):
+        super().__init__(daemon=True)
+        self.config, self.simulate, self.lock = config, simulate, threading.Lock()
+        self.bus, self.error, self.code, self.stop, self.rescan = None, 'starting', (0, 0), False, False
+        self.cycles = self.failures = self.scans = 0; self.longest = 0.0; self.scan_time = None; self._cache = (None, b'')
+
+    def run(self):
+        delay = 1
+        while not self.stop:
+            try:
+                bus = SimBus(self.simulate) if self.simulate else kbus.KBus()
+            except (OSError, kbus_map.Unsupported) as e:
+                self.fail(str(e), (1, 2) if isinstance(e, kbus_map.Unsupported) else (4, 0)); self.failures += 1
+                if self.failures % 3 == 0 and not self.simulate and isinstance(e, OSError):
+                    # the co-processor may have lost its program: load it again
+                    subprocess.run(['/usr/sbin/pfc200-kbus-load'], capture_output=True)
+                for _ in range(delay * 10):
+                    if self.stop or self.rescan: break
+                    time.sleep(0.1)
+                self.rescan = False; delay = min(delay * 2, 30); continue
+            delay = 1
+            try:
+                bad = bus.status()[5:]
+                if any(bad): raise kbus.KBusError(f'the bus reports errors {" ".join(f"{x:#x}" for x in bad)}')
+                with self.lock:
+                    self.bus, self.error, self.code, self.rescan = bus, None, (0, 0), False
+                    self.scans += 1; self.scan_time = time.time(); self.longest = 0.0; self._cache = (None, b'')
+                self.led('green'); self.cycle(bus)
+            except OSError as e:
+                self.failures += 1; self.fail(f'bus stopped: {e}', (4, 0)); time.sleep(0.5)
+            finally:
+                with self.lock: self.bus = None
+                bus.close()
+
+    def cycle(self, bus):
+        layout = bus.status()[:4]; next_check = time.monotonic() + 1; due = time.monotonic(); last = due
+        while not self.stop and not self.rescan:
+            with self.lock: bus.exchange(); self.cycles += 1
+            now = time.monotonic()
+            if self.cycles % 100: self.longest = max(self.longest, now - last)
+            last = now
+            if now >= next_check:
+                next_check = now + 1; s = bus.status()
+                if s[:4] != layout: raise kbus.KBusError('the modules changed')
+                if any(s[5:]): raise kbus.KBusError(f'the bus reports errors {" ".join(f"{x:#x}" for x in s[5:])}')
+            due = max(due + self.config['cycle_ms'] / 1000, now - 0.05)
+            time.sleep(max(0.001, due - time.monotonic()))
+        with self.lock: bus.clear(); bus.exchange()
+
+    def fail(self, text, code):
+        with self.lock: self.bus, changed = None, self.error != text; self.error, self.code = text, code
+        if changed: print('bus:', text, flush=True); self.led('red')
+
+    def led(self, colour):
+        if not self.simulate: subprocess.run(['/usr/sbin/pfc200-led', 'io', colour], capture_output=True)
+
+    def inputs(self):
+        """Input image, decoded only when the frame changed. Call with the lock held."""
+        if self._cache[0] is not self.bus.rx and self._cache[0] != self.bus.rx:
+            self._cache = (self.bus.rx, self.bus.input_image())
+        return self._cache[1]
+
+
+class Fault(Exception):
+    def __init__(self, code): self.code = code
+
+
+class Coupler:
+    """Modbus requests -> answers. Register map: WAGO 750-341 manual, chapter "Modbus register mapping"."""
+    TEXT = {0x2020: ('PFC200 Full Debian I/O', 16), 0x2021: ('00:00:00', 8), 0x2022: ('2026-12-30', 8), 0x2023: ('Debian', 32)}
+    CONST = (0, 0xffff, 0x1234, 0xaaaa, 0x5555, 0x7fff, 0x8000, 0x3fff, 0x4000)
+
+    def __init__(self, daemon):
+        self.d, self.bus, self.config = daemon, daemon.bus, daemon.config
+        w = self.config['watchdog']
+        self.time, self.mask, self.mask2, self.close = w['time'], w['mask'], w['mask2'], w['close']
+        self.trigger = self.stop_step = 0; self.least = 0xffff; self.state = 0; self.deadline = 0.0
+        self.stats = [0] * 9; self.events = 0; self.idle = 600; self.requests = 0
+
+    # --- watchdog
+    def kick(self):
+        left = max(0, int((self.deadline - time.monotonic()) * 10)) if self.state == 1 else self.time
+        self.least = min(self.least, left); self.deadline = time.monotonic() + self.time / 10; self.state = 1
+
+    def check(self):
+        """Called regularly: True when the time has just run out. Outputs go to zero, as after a fieldbus failure."""
+        if self.state != 1 or time.monotonic() < self.deadline: return False
+        self.state, self.least = 2, 0
+        with self.bus.lock:
+            if self.bus.bus and not self.d.manual: self.bus.bus.clear()
+        print('modbus: watchdog expired, outputs off', flush=True); return True
+
+    # --- registers
+    def words(self, addr, n):
+        b = self.bus
+        for base, size, start, out in ((0, 0x100, 0, 0), (0x200, 0x100, 0, 1), (0x6000, 0x2fc, 256, 0), (0x7000, 0x2fc, 256, 1)):
+            if base <= addr < base + size:
+                if addr + n > base + size: raise Fault(2)
+                with b.lock:
+                    if not b.bus: raise Fault(4)
+                    img = b.bus.outputs if out else b.inputs()
+                    first = addr - base + start
+                    if (first + n) * 2 > len(img): raise Fault(2)
+                    return list(struct.unpack_from(f'<{n}H', img, first * 2))
+        whole = self.block(addr)
+        if whole:
+            if n > len(whole): raise Fault(2)
+            return whole[:n]
+        r = [self.single(addr + i) for i in range(n)]
+        if None in r: raise Fault(2)
+        return r
+
+    def block(self, a):
+        if a in self.TEXT:
+            t, n = self.TEXT[a]; return list(struct.unpack(f'>{n}H', t.encode()[:n * 2].ljust(n * 2, b'\0')))
+        if a == 0x1029: return self.stats[:]
+        if a == 0x1031:
+            try: mac = open('/sys/class/net/eth0/address').read().strip()
+            except OSError: mac = '00:00:00:00:00:00'
+            return list(struct.unpack('>3H', bytes.fromhex(mac.replace(':', ''))))
+        if 0x2030 <= a <= 0x2033:
+            with self.bus.lock: ids = [kbus.module_id(m) for m in self.bus.bus.modules] if self.bus.bus else []
+            ids = [self.config['item']] + ids + [0] * 256
+            start, n = ((0, 65), (65, 64), (129, 64), (193, 63))[a - 0x2030]
+            return ids[start:start + n]
+
+    def single(self, a):
+        if 0x2000 <= a <= 0x2008: return self.CONST[a - 0x2000]
+        if 0x1022 <= a <= 0x1025:
+            with self.bus.lock:
+                b = self.bus.bus
+                if not b: return 0
+                return (b.out_first, b.in_first, b.out_bits - b.out_first, b.in_bits - b.in_first)[a - 0x1022]
+        if a == 0x1028: return 2 if any(os.path.getsize(f) for f in glob.glob('/run/systemd/netif/leases/*')) else 4
+        return {0x1000: self.time, 0x1001: self.mask, 0x1002: self.mask2, 0x1003: self.trigger, 0x1004: self.least,
+                0x1005: self.stop_step, 0x1006: self.state, 0x1007: 0, 0x1008: 0, 0x1009: self.close, 0x100a: 0, 0x100b: 0,
+                0x1020: self.bus.code[0], 0x1021: self.bus.code[1], 0x102a: len(self.d.clients), 0x1030: self.idle,
+                0x2010: VERSION[0] * 100 + VERSION[1], 0x2011: 750, 0x2012: self.config['item'],
+                0x2013: VERSION[0], 0x2014: VERSION[1], 0x2040: 0}.get(a)
+
+    def write(self, addr, values):
+        n = len(values)
+        for base, size, start in ((0, 0x100, 0), (0x200, 0x100, 0), (0x6000, 0x2fc, 256), (0x7000, 0x2fc, 256)):
+            if base <= addr < base + size:
+                first = addr - base + start
+                with self.bus.lock:
+                    b = self.bus.bus
+                    if not b: raise Fault(4)
+                    if addr + n > base + size or (first + n) * 2 > len(b.outputs): raise Fault(2)
+                    if self.d.manual: raise Fault(6)
+                    for i, v in enumerate(values): b.set_word(first + i, v)
+                return
+        for i in range(n):          # check everything before changing anything
+            if addr + i not in self.WRITABLE: raise Fault(2)
+        for i, v in enumerate(values): self.set(addr + i, v)
+
+    WRITABLE = {*range(0x1000, 0x1004), 0x1005, *range(0x1007, 0x100c), 0x1029, 0x1030, 0x2040}
+
+    def set(self, a, v):
+        if a in (0x1000, 0x1001, 0x1002):
+            if self.state == 1: raise Fault(4)          # fixed while the watchdog runs
+            setattr(self, ('time', 'mask', 'mask2')[a - 0x1000], v)
+        elif a == 0x1003:
+            if v and self.time and (v != self.trigger or self.state != 1): self.kick()
+            elif v and not self.time: raise Fault(3)
+            self.trigger = v
+        elif a == 0x1005:
+            if v == 0x5555 and self.stop_step == 0xaaaa: self.state = 0; self.least = 0xffff
+            self.stop_step = v
+        elif a == 0x1007:
+            if v == 1 and self.state == 1: self.kick()
+        elif a == 0x1008:
+            if v in (0x55aa, 0xaa55): self.state = 0; self.least = 0xffff
+        elif a == 0x1009: self.close = v & 1
+        elif a == 0x100b:
+            if v == 1:
+                self.config['watchdog'] = {'time': self.time, 'mask': self.mask, 'mask2': self.mask2, 'close': self.close}
+                self.d.save()
+        elif a == 0x1029:
+            if v in (0x55aa, 0xaa55): self.stats[:] = [0] * 9
+        elif a == 0x1030: self.idle = v
+        elif a == 0x2040:
+            if v not in (0x55aa, 0xaa55): raise Fault(3)
+            self.bus.rescan = True; self.state = 0; self.d.loop.call_later(0.1, self.d.drop_clients)
+
+    # --- bits
+    def bitmap(self, addr, n):
+        for base, size, start, out in ((0, 0x200, 0, 0), (0x200, 0x200, 0, 1), (0x8000, 0x5f8, 512, 0), (0x9000, 0x5f8, 512, 1)):
+            if base <= addr < base + size: return addr - base + start, out, addr + n <= base + size
+        raise Fault(2)
+
+    def read_bits(self, addr, n):
+        first, out, ok = self.bitmap(addr, n)
+        with self.bus.lock:
+            b = self.bus.bus
+            if not b: raise Fault(4)
+            img, zero, end = (b.outputs, b.out_first, b.out_bits) if out else (self.bus.inputs(), b.in_first, b.in_bits)
+            if not ok or zero + first + n > end: raise Fault(2)
+            r = bytearray((n + 7) // 8)
+            for i in range(n):
+                p = zero + first + i
+                if img[p >> 3] >> (p & 7) & 1: r[i >> 3] |= 1 << (i & 7)
+            return bytes(r)
+
+    def write_bits(self, addr, bits):
+        first, _, ok = self.bitmap(addr, len(bits))
+        with self.bus.lock:
+            b = self.bus.bus
+            if not b: raise Fault(4)
+            if not ok or b.out_first + first + len(bits) > b.out_bits: raise Fault(2)
+            if self.d.manual: raise Fault(6)
+            for i, v in enumerate(bits): b.set_bit(first + i, v)
+
+    # --- protocol
+    def request(self, pdu):
+        self.requests += 1; self.stats[8] = self.stats[8] + 1 & 0xffff; fc = pdu[0]
+        try:
+            r = self.serve(fc, pdu[1:])
+            if fc != 11: self.events = self.events + 1 & 0xffff
+            return bytes([fc]) + r
+        except struct.error: code = 3; self.stats[2] += 1
+        except Fault as e:
+            code = e.code
+            if code in (1, 2, 3, 4): self.stats[{4: 0, 1: 3, 2: 4, 3: 5}[code]] += 1
+        return bytes([fc | 0x80, code])
+
+    def serve(self, fc, p):
+        if self.state == 2:
+            a = struct.unpack_from('>H', p, 4 if fc == 23 else 0)[0] if fc in (3, 4, 6, 16, 23) else 0
+            if not 0x1000 <= a <= 0x100b: raise Fault(4)
+        elif self.state == 1 and (self.mask >> fc - 1 if fc <= 16 else self.mask2 >> fc - 17) & 1: self.kick()
+        if fc in (1, 2):
+            a, n = struct.unpack('>HH', p)
+            if not 1 <= n <= 2000: raise Fault(3)
+            r = self.read_bits(a, n); return bytes([len(r)]) + r
+        if fc in (3, 4):
+            a, n = struct.unpack('>HH', p)
+            if not 1 <= n <= 125: raise Fault(3)
+            return bytes([n * 2]) + struct.pack(f'>{n}H', *self.words(a, n))
+        if fc == 5:
+            a, v = struct.unpack('>HH', p)
+            if v not in (0, 0xff00): raise Fault(3)
+            self.write_bits(a, [v == 0xff00]); return p
+        if fc == 6:
+            a, v = struct.unpack('>HH', p); self.write(a, [v]); return p
+        if fc == 11:
+            if p: raise Fault(3)
+            return struct.pack('>HH', 0, self.events)
+        if fc == 15:
+            a, n, c = struct.unpack_from('>HHB', p); d = p[5:]
+            if not 1 <= n <= 1968 or c != (n + 7) // 8 or len(d) != c: raise Fault(3)
+            self.write_bits(a, [d[i >> 3] >> (i & 7) & 1 for i in range(n)]); return p[:4]
+        if fc == 16:
+            a, n, c = struct.unpack_from('>HHB', p); d = p[5:]
+            if not 1 <= n <= 123 or c != n * 2 or len(d) != c: raise Fault(3)
+            self.write(a, struct.unpack(f'>{n}H', d)); return p[:4]
+        if fc == 22:
+            a, m_and, m_or = struct.unpack('>HHH', p)
+            # the output image is what gets modified, not the input at the same address
+            old = self.words(a + 0x200 if a < 0x100 else a + 0x1000 if 0x6000 <= a < 0x62fc else a, 1)[0]
+            self.write(a, [old & m_and | m_or & ~m_and & 0xffff]); return p
+        if fc == 23:
+            ra, rn, wa, wn, c = struct.unpack_from('>HHHHB', p); d = p[9:]
+            if not 1 <= rn <= 125 or not 1 <= wn <= 121 or c != wn * 2 or len(d) != c: raise Fault(3)
+            self.words(ra, rn)      # a bad read address must not leave a half-done write
+            self.write(wa, struct.unpack(f'>{wn}H', d))
+            return bytes([rn * 2]) + struct.pack(f'>{rn}H', *self.words(ra, rn))
+        raise Fault(1)
+
+
+class Daemon:
+    def __init__(self, simulate):
+        self.config = json.loads(json.dumps(DEFAULTS))
+        try: self.config.update(json.load(open(CONFIG)))
+        except FileNotFoundError: pass
+        except (OSError, ValueError) as e: print('settings unreadable, using defaults:', e, flush=True)
+        self.manual, self.manual_until, self.clients, self.server, self.server_error = None, 0, {}, None, None
+        self.bus = Bus(self.config, simulate); self.coupler = Coupler(self)
+
+    def save(self):
+        os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+        with open(CONFIG + '.new', 'w') as f: json.dump(self.config, f, indent=1); f.flush(); os.fsync(f.fileno())
+        os.replace(CONFIG + '.new', CONFIG)
+
+    # --- Modbus TCP
+    async def modbus(self, reader, writer):
+        peer = writer.get_extra_info('peername')[0]
+        if len(self.clients) >= self.config['max_clients']: writer.close(); return
+        self.clients[writer] = {'peer': peer, 'since': time.time(), 'requests': 0}
+        try:
+            while True:
+                h = await asyncio.wait_for(reader.readexactly(7), self.coupler.idle / 10 or None)
+                tid, proto, length, unit = struct.unpack('>HHHB', h)
+                if proto or not 2 <= length <= 254: self.coupler.stats[1] += 1; break
+                r = self.coupler.request(await asyncio.wait_for(reader.readexactly(length - 1), 5))
+                self.clients[writer]['requests'] += 1
+                writer.write(struct.pack('>HHHB', tid, 0, len(r) + 1, unit) + r); await writer.drain()
+        except (asyncio.IncompleteReadError, asyncio.TimeoutError, OSError): pass
+        finally: self.clients.pop(writer, None); writer.close()
+
+    def drop_clients(self):
+        for w in list(self.clients): w.close()
+
+    async def apply(self):
+        if self.server: self.server.close(); self.drop_clients(); self.server = None
+        self.server_error = None; self.coupler.state = 0
+        if self.config['modbus']:
+            try: self.server = await asyncio.start_server(self.modbus, None, self.config['port'])
+            except OSError as e: self.server_error = e.strerror or str(e); print('modbus:', self.server_error, flush=True)
+
+    async def tick(self):
+        while True:
+            await asyncio.sleep(0.05)
+            if self.coupler.check() and self.coupler.close: self.drop_clients()
+            if self.manual and time.monotonic() > self.manual_until: print('manual mode: browser gone, outputs off', flush=True); self.end_manual()
+
+    def end_manual(self):
+        with self.bus.lock:
+            if self.bus.bus: self.bus.bus.clear()
+            self.manual = None
+
+    # --- local socket: one JSON object per line
+    async def local(self, reader, writer):
+        try:
+            while line := await reader.readline():
+                try: r = await self.command(json.loads(line))
+                except (ValueError, KeyError, TypeError, IndexError) as e: r = {'error': f'{e}' or type(e).__name__}
+                writer.write(json.dumps(r).encode() + b'\n'); await writer.drain()
+        except OSError: pass
+        finally: writer.close()
+
+    async def command(self, q):
+        op = q['op']
+        if op == 'status': return self.status()
+        if op == 'rescan': self.bus.rescan = True; return {}
+        if op == 'config':
+            c = q['set']; new = dict(self.config)
+            for k, lo, hi in (('port', 1, 65535), ('cycle_ms', 5, 1000), ('item', 1, 65535), ('max_clients', 1, 50)):
+                if k in c:
+                    if not isinstance(c[k], int) or not lo <= c[k] <= hi: raise ValueError(f'{k} must be {lo} to {hi}')
+                    new[k] = c[k]
+            if 'modbus' in c: new['modbus'] = bool(c['modbus'])
+            restart = any(new[k] != self.config[k] for k in ('modbus', 'port')); self.config.update(new); self.save()
+            if restart: await self.apply()
+            return self.status()
+        if op == 'manual':          # start, or keep alive
+            if self.manual and self.manual != q['id']: raise ValueError('manual mode is already used in another browser window')
+            if not self.manual:
+                if not q.get('start'): raise ValueError('manual mode has ended')
+                if not self.bus.bus: raise ValueError('the module bus is not running')
+                print('manual mode on', flush=True)
+            self.manual, self.manual_until = q['id'], time.monotonic() + MANUAL_TIMEOUT; return {}
+        if op == 'manual_end':
+            if self.manual == q['id']: print('manual mode off, outputs off', flush=True); self.end_manual()
+            return {}
+        if op == 'write':
+            if not self.manual or self.manual != q['id']: raise ValueError('switch manual mode on first')
+            self.manual_until = time.monotonic() + MANUAL_TIMEOUT; v = int(q['value'])
+            with self.bus.lock:
+                if not self.bus.bus: raise ValueError('the module bus is not running')
+                if 'bit' in q: self.bus.bus.set_bit(int(q['bit']), v)
+                elif 0 <= v <= 0xffff: self.bus.bus.set_word(int(q['word']), v)
+                else: raise ValueError('value must be 0 to 65535')
+            return {}
+        raise ValueError('unknown operation')
+
+    def status(self):
+        b, c = self.bus, self.coupler
+        r = {'version': '%d.%d' % VERSION, 'simulated': bool(b.simulate), 'running': bool(b.bus), 'error': b.error, 'code': b.code,
+             'cycles': b.cycles, 'failures': b.failures, 'scan_time': b.scan_time, 'longest_ms': round(b.longest * 1000, 1),
+             'manual': self.manual, 'config': {k: v for k, v in self.config.items() if k != 'watchdog'}, 'modules': [],
+             'modbus': {'listening': bool(self.server), 'error': self.server_error, 'requests': c.requests,
+                        'clients': list(self.clients.values()), 'watchdog': {'time': c.time, 'state': c.state, 'least': c.least}}}
+        with b.lock:
+            if b.bus:
+                n = b.bus; r['image'] = {'in': b.inputs().hex(), 'out': n.outputs.hex(), 'in_bits': n.in_bits, 'out_bits': n.out_bits,
+                                         'in_first': n.in_first, 'out_first': n.out_first}
+                r['modules'] = [{'id': kbus.module_id(m), 'bits': m['bits'], 'kind': m['kind'], 'in': i, 'out': o}
+                                for m, i, o in zip(n.modules, n.in_spans, n.out_spans)]
+        return r
+
+    async def main(self):
+        self.loop = asyncio.get_running_loop(); done = asyncio.Event()
+        for s in (signal.SIGTERM, signal.SIGINT): self.loop.add_signal_handler(s, done.set)
+        self.bus.start()
+        if os.path.exists(SOCKET): os.unlink(SOCKET)
+        old = os.umask(0o177); await asyncio.start_unix_server(self.local, SOCKET); os.umask(old)
+        await self.apply(); ticker = asyncio.create_task(self.tick())
+        await done.wait()
+        self.bus.stop = True; self.bus.join(3); os.unlink(SOCKET)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) not in (1, 3) or len(sys.argv) == 3 and sys.argv[1] != '--simulate': sys.exit(__doc__)
+    asyncio.run(Daemon(sys.argv[2] if len(sys.argv) == 3 else None).main())

@@ -1,0 +1,16 @@
+[Unit]
+Description=I/O modules: process image, manual mode, Modbus TCP server
+Requires=pfc200-kbus.service
+After=pfc200-kbus.service network.target
+ConditionPathExists=/var/lib/pfc200-kbus/XE164L1.bin
+
+[Service]
+ExecStart=/usr/sbin/pfc200-iod
+Restart=always
+RestartSec=2
+Nice=-5
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
