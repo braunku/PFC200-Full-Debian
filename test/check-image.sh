@@ -57,8 +57,9 @@ t "g++ compiles and runs" sh -c "$C g++ -o /root/hh /root/h.cc && $C /root/hh | 
 for c in python3 pip3 git gdb make sudo; do t "$c runs" $C $c --version; done
 t "python venv" $C python3 -m venv /root/v
 t "sshd configuration" sh -c "mkdir -p $R/run/sshd; $C ssh-keygen -A && $C sshd -T | grep -qx 'passwordauthentication no' && $C sshd -T | grep -qx 'permitrootlogin no'"
-t "units enabled" sh -c "$C systemctl is-enabled ssh systemd-networkd systemd-resolved pfc200-firstboot pfc200-mac pfc200-serial pfc200-led-ready"
-t "unit files valid" sh -c "$C systemd-analyze verify --man=no pfc200-firstboot.service pfc200-mac.service pfc200-serial.service pfc200-led-ready.service"
+t "units enabled" sh -c "$C systemctl is-enabled ssh systemd-networkd systemd-resolved pfc200-firstboot pfc200-mac pfc200-serial pfc200-led-ready pfc200-kbus pfc200-iod pfc200-web"
+t "unit files valid" sh -c "$C systemd-analyze verify --man=no pfc200-firstboot.service pfc200-mac.service pfc200-serial.service pfc200-led-ready.service pfc200-kbus.service pfc200-iod.service pfc200-web.service"
+t "web pages load, no password or setup code built in" sh -c "$C python3 -I -c 'import pfc200web.__main__, kbus, kbus_map' && ! ls $R/etc/pfc200/web-password $R/etc/pfc200/web-setup-code"
 t "no WAGO userspace or RAUC" sh -c "! $C dpkg-query -W -f '\${Package}\n' | grep -iE 'rauc|codesys|wago|wbm'"
 t "kernel is not PREEMPT_RT" sh -c "! grep -q '^CONFIG_PREEMPT_RT=y' $R/boot/config-*"
 # pretend a newer kernel was installed

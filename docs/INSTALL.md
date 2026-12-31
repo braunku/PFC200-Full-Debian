@@ -96,26 +96,40 @@ To test the hardware:
 
 A port without a cable is reported as `FAIL`.
 
-## 7. Turn on the I/O modules
+## 7. Open the web page
+Open `http://<address>` in a browser. On the first visit you choose a password and enter a setup code. The code is
+shown at the login prompt of the service port, or over SSH with `sudo pfc200-web --setup-code`. You can also choose the
+code yourself before the first start: `WEB_SETUP_CODE=` in `pfc200.conf` on the card.
+
+![Status page](images/web-status.png)
+
+What the pages do is described in [WEB.md](WEB.md).
+
+## 8. Turn on the I/O modules
 Copy the files from step 3 to the controller:
 
     scp -i ~/.ssh/pfc200 kbus-files/XE164L?.bin <user>@<address>:
     ssh -i ~/.ssh/pfc200 <user>@<address>
     sudo install -m 600 XE164L?.bin /var/lib/pfc200-kbus/
-    sudo systemctl start pfc200-kbus
+    sudo systemctl start pfc200-iod
 
-From now on the bus starts with the controller. This is what it looks like with one 750-530:
+From now on the bus starts with the controller, and the web page shows the modules:
 
-![I/O bus service and output test](images/kbus.png)
+![I/O modules page in manual mode](images/web-io.png)
 
-`sudo kbus-walk` **switches the first 8 outputs on**, one after another. From Python, as root:
+To use the bus from your own Python program, stop the service first, because only one program can use the bus:
+
+    sudo systemctl stop pfc200-iod
+
+`sudo kbus-walk` then **switches every digital output on**, one after another. From Python, as root:
 
 ```python
 import kbus
 b = kbus.KBus()
-b.out[0] = 0b00000101   # outputs 1 and 3 on
+b.set_bit(0, 1)         # digital outputs 1 and 3 on
+b.set_bit(2, 1)
 b.hold(5)               # keep the bus running for 5 seconds
-b.out[0] = 0
+b.clear()
 b.hold(0.5)             # all off
 ```
 
@@ -138,6 +152,7 @@ Back up the folder `keys/`. It holds the key that signs your packages.
 | The WAGO firmware starts | The card was not used. Reseat it, write it again, or try another card |
 | Nothing on the network | Check the cable and your router's list; watch the start with the service cable |
 | It restarts after 20 to 40 seconds | The watchdog reset it. Save the serial output and open an issue |
+| The web page asks for a setup code | See step 7 |
 | `pfc200-kbus` is "inactive", "condition failed" | The three files from step 3 are not in `/var/lib/pfc200-kbus/` |
 
 To go back at any time, power off, remove the card and power on.

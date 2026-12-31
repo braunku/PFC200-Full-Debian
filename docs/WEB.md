@@ -1,0 +1,86 @@
+# Web pages
+
+Open `http://<address of the controller>`. The first visit asks for a setup code and a new password; the
+[install guide](INSTALL.md#7-open-the-web-page) says where to find the code. If you forget the password, set a new one
+over SSH or the service port: `sudo pfc200-web --set-password`.
+
+**HTTP is not encrypted.** Anyone who can listen in on the network can read the password and what you type in the shell. Switch on
+HTTPS under Setup, or use the pages only in a network you trust. Whoever has the password controls the whole controller.
+
+| Page | What it does |
+|---|---|
+| Status | Health checks, open ports, and processor, memory and storage use over the last 10 minutes, hour or day |
+| I/O modules | Picture of the node with live LEDs, values of every channel, manual mode |
+| Modbus server | Makes the controller answer like a WAGO Modbus TCP coupler. Off until you switch it on |
+| Modbus client | Sends requests to any device by TCP, or by RTU on the serial port, and shows the raw frames |
+| Logs | System log with search and live view; how many days or megabytes are kept |
+| Storage | Partitions, what uses the space, the boot device, copy to the internal flash |
+| Shell | A terminal in the browser, logged in as the normal user |
+| Setup | Names, logo, time, network, RS-232/485, password, HTTPS, restart |
+
+The history of the graphs is kept in memory and starts again after a restart.
+
+A changed network setting is a trial for two minutes. If you do not confirm it, the controller goes back to the old
+one, so a wrong address cannot lock you out.
+
+## Manual mode
+![I/O modules page in manual mode](images/web-io.png)
+
+Manual mode switches real outputs. While it is on, Modbus clients cannot write (exception 6). All outputs go off when
+you end it, when you leave the page, or 15 seconds after the browser stops answering.
+
+Digital modules report only their size, not their article number, so the page shows "8DO" for a 750-530.
+
+## Modbus TCP server
+![Modbus server page](images/web-server.png)
+
+Function codes 1, 2, 3, 4, 5, 6, 11, 15, 16, 22 and 23. Modbus has no password: while the server is on, every device in the
+network can write the outputs.
+
+The process image is built like in a coupler: first the words of the analog and special modules, then the digital bits,
+each in the order of the modules. Bit addresses count digital channels only.
+
+| Address | Content |
+|---|---|
+| `0x0000`-`0x00FF` | reading gives inputs, writing sets outputs |
+| `0x0200`-`0x02FF` | outputs, read back or write |
+| `0x6000`-`0x62FB`, `0x7000`-`0x72FB` | the same from word 256 on |
+| bits `0x0000`-`0x01FF`, `0x0200`-`0x03FF` | digital inputs or coils, coil read-back |
+| bits `0x8000`-`0x85F7`, `0x9000`-`0x95F7` | the same from bit 512 on |
+| `0x1000`-`0x100B` | watchdog |
+| `0x1020`-`0x1025` | error code and argument; size in bits of analog out, analog in, digital out, digital in |
+| `0x1028`-`0x1031` | address source, statistics (9 words), connections, idle timeout (0.1 s), MAC address (3 words) |
+| `0x2000`-`0x2023` | constants, firmware, series, article number, texts |
+| `0x2030`-`0x2033` | module list; the first word is the controller, `8212` or a coupler number you choose |
+| `0x2040` | write `0x55AA` or `0xAA55` to restart the I/O (Debian keeps running) |
+
+**Watchdog:** write the time (0.1 s) to `0x1000`, the function codes that keep it alive to `0x1001` (bit 0 = FC 1), then a
+non-zero value to `0x1003` to start it. When it runs out, all outputs go off and requests get exception 4 until a new
+value is written to `0x1003`. `0xAAAA`, then `0x5555` in `0x1005` stops it.
+
+### Differences from a real coupler
+The map follows the manual of the 750-341. The manual of the 750-352/362 could not be checked.
+- The manual pages we read do not say what a coupler's outputs do when the watchdog runs out. Here they go off.
+- The order of the 9 statistics words and the default idle timeout of 60 s are from memory, not from the manual.
+- The watchdog registers stay readable after the watchdog has run out.
+- `0x100A`, `0x102B`, `0x1035`-`0x103B`, `0x1050` and `0x2035`-`0x2043` (except `0x2040`) have no function here.
+- Modules with a mailbox, and data types this project does not know, stop the I/O with error 1/2 instead of giving wrong values.
+
+### What was tested
+- With hardware: one 750-530, by web page and Modbus.
+- Without hardware: `test/io-service.py` checks the Modbus server with simulated modules. The position of every process data
+  bit was compared with WAGO's own library for several hundred made-up module combinations.
+- **Not tested:** input, analog and special modules on a real bus, and Modbus RTU with a real device. Compare the first values you read with a meter.
+
+## Copy to the internal flash
+The controller can then start without an SD card. The page leads through three steps: download a backup of the internal
+flash, prove with its checksum that the file is good, and type a confirmation. Then `pfc200-copy-to-flash`
+
+1. erases partition 8 (`home1`, WAGO's data partition) and copies the running Debian to it,
+2. compares the copy with the original,
+3. adds the kernel to partition 7 and changes the boot entry there. WAGO's entry stays beside it as `PFC-750-821x-000c.wago`.
+
+It never writes the bootloader partition, the partition table or the EEPROM. **So far this was tested only on a
+disk image, not by starting a controller from it.** Have a [way back](RECOVERY.md) ready before you use it.
+
+Afterwards shut down, take the card out and switch on. With a card inserted, the controller always starts from the card.

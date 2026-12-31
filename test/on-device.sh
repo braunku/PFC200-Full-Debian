@@ -30,6 +30,13 @@ t "7 first boot finished" test -e /var/lib/pfc200/firstboot-done
 t "7 root filesystem fills the card" s '[ $(( $(cat /sys/block/mmcblk0/size) - $(cat /sys/block/mmcblk0/mmcblk0p2/start) - $(cat /sys/block/mmcblk0/mmcblk0p2/size) )) -lt 8192 ]'
 t "7 SSH host keys" s 'ls /etc/ssh/ssh_host_ed25519_key'
 t "7 no passwords set" s '! awk -F: "\$2 !~ /^[!*]/" /etc/shadow | grep .'
+t "web page answers on port 80" s 'curl -fsS -m 10 http://localhost/ | grep -q app.js'
+t "web page wants a login" s '[ "$(curl -s -m 10 -o /dev/null -w "%{http_code}" http://localhost/api/status)" = 401 ]'
+if [ -s /var/lib/pfc200-kbus/XE164L3.bin ]; then t "I/O bus running" s 'python3 -c "
+import json,socket
+s=socket.socket(socket.AF_UNIX); s.connect(\"/run/pfc200-iod.sock\"); f=s.makefile(\"rw\"); f.write(json.dumps({\"op\":\"status\"})+chr(10)); f.flush()
+d=json.loads(f.readline()); print(d[\"error\"]); exit(not d[\"running\"])"'
+else m "I/O bus: the XE164 files are not installed"; fi
 t "no failed units" s '! systemctl --failed --no-legend | grep .'
 m "USB: this model has none"
 m "RS-232/485 data needs a second device on the connector; the mode switch alone proves only the setting"
