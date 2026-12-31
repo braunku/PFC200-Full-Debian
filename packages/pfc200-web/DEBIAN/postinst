@@ -10,6 +10,6 @@ if [ "$1" = configure ]; then
 	if [ -d /run/systemd/system ]; then
 		systemctl daemon-reload || true
 		systemctl restart pfc200-web || true
-		systemctl try-restart pfc200-mqtt pfc200-opcua || true
+		systemctl try-restart pfc200-mqtt pfc200-opcua pfc200-syslog || true
 	fi
 fi

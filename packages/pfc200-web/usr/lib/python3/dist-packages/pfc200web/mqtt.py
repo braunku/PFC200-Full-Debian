@@ -7,7 +7,7 @@ Topics, below <base>/<node>/ (docs/MQTT.md has the complete description):
   reply                                                                  answer to each of these
 
 Sparkplug B is a second connection to the same broker, see sparkplug.py."""
-import json, os, queue, signal, ssl, sys, time
+import json, os, queue, signal, sys, time
 import paho.mqtt.client as paho
 from . import nodeio, sparkplug
 from .nodeio import Refused
@@ -26,12 +26,7 @@ def load():
     return c
 def node_name(c): return c['node'] or nodeio.system.read('/proc/sys/kernel/hostname') or 'pfc200'
 
-def tls_context(mode, ca=CA):
-    """mode: system (public certificate), own (certificate file), insecure (encrypted, but anybody could be the other side)"""
-    if mode == 'own': return ssl.create_default_context(cafile=ca)
-    x = ssl.create_default_context()
-    if mode == 'insecure': x.check_hostname = False; x.verify_mode = ssl.CERT_NONE
-    return x
+def tls_context(mode, ca=CA): return nodeio.system.tls_context(mode, ca)
 
 
 def connection(c, name):

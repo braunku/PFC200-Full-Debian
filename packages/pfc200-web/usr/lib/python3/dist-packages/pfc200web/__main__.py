@@ -5,7 +5,7 @@
   pfc200-web --set-password  set the web password here"""
 import asyncio, base64, fcntl, getpass, hashlib, hmac, json, os, pty, re, secrets, signal, ssl, struct, subprocess, sys, tempfile, termios, time
 from aiohttp import web, WSMsgType
-from . import broker, eipscan, modbus, mqtt, nodeio, opcua, system
+from . import broker, eipscan, forward, journal, modbus, mqtt, nodeio, opcua, system
 
 # the variables are for running a second copy beside the real one, for tests
 ETC, VAR, RUN = os.environ.get('PFC200_ETC', '/etc/pfc200'), os.environ.get('PFC200_VAR', '/var/lib/pfc200-web'), os.environ.get('PFC200_RUN', '/run/pfc200-web')
@@ -43,6 +43,12 @@ def setup_done():
         if os.path.exists(f): os.unlink(f)
 
 
+def save_ca(path, t):
+    try: ssl.create_default_context().load_verify_locations(cadata=str(t))
+    except (ssl.SSLError, ValueError): raise ValueError('this is not a certificate in PEM form') from None
+    system.write(path, str(t).strip() + '\n')
+
+
 class Server:
     def __init__(self):
         self.config = {'name': '', 'https': False, 'parts': dict(nodeio.PARTS)}
@@ -50,7 +56,7 @@ class Server:
         except ValueError: pass
         self.sessions, self.failures = {}, {}
         self.sampler, self.tcp, self.rtu_lock = system.Sampler(), modbus.Tcp(), asyncio.Lock()
-        self.job = {'state': 'idle', 'lines': []}; self.backup = {'state': 'none'}; self.network_timer = None; self.runners = []
+        self.clearing = asyncio.Lock(); self.job = {'state': 'idle', 'lines': []}; self.backup = {'state': 'none'}; self.network_timer = None; self.runners = []
 
     def save(self): system.write(CONFIG, json.dumps(self.config, indent=1))
 
@@ -95,7 +101,7 @@ class Server:
 
     async def get_session(self, r):
         return web.json_response({'state': 'ok' if r['session'] else 'login' if os.path.exists(AUTH) else 'setup', 'name': self.config['name'],
-                                  'hostname': system.read('/proc/sys/kernel/hostname'), 'secure': r.secure, 'https': self.config['https']})
+                                  'hostname': system.read('/proc/sys/kernel/hostname'), 'secure': r.secure, 'https': self.config['https'], 'own_logo': bool(self.logo())})
     async def post_setup(self, r):
         self.limit(r); q = await r.json()
         if os.path.exists(AUTH): raise ValueError('a password is already set')
@@ -129,7 +135,7 @@ class Server:
         io = await self.iod(op='status'); boot = await asyncio.to_thread(system.boot_device); now = self.sampler.now
         d = await asyncio.to_thread(lambda: {**system.info(), 'ports': system.cache(10, system.ports), 'health': system.health(now, io, boot['name'])})
         s = os.statvfs('/')
-        d.update(now=now, boot=boot, disk={'total': s.f_blocks * s.f_frsize, 'used': (s.f_blocks - s.f_bfree) * s.f_frsize}, serial=modbus.serial_present(),
+        d.update(now=now, boot=boot, disks=await asyncio.to_thread(system.cache, 60, system.other_disks), disk={'total': s.f_blocks * s.f_frsize, 'used': (s.f_blocks - s.f_bfree) * s.f_frsize}, serial=modbus.serial_present(),
                  leds=system.cache(1, system.leds), panel=io.get('panel'))
         return web.json_response(d)
     async def get_history(self, r):
@@ -189,19 +195,18 @@ class Server:
             if k in q:
                 if q[k] not in ok: raise ValueError(f'{k}: this value is not possible')
                 c[k] = q[k]
-        for k in ('channels', 'write'):
+        for k in ('channels', 'write', 'json', 'sparkplug'):
             if k in q: c[k] = bool(q[k])
-        for k in ('host', 'user', 'base', 'node'):
+        for k in ('host', 'user', 'base', 'node', 'sp_group', 'sp_node', 'sp_host'):
             if k in q: c[k] = str(q[k]).strip()[:200]
         if q.get('password') is not None: c['password'] = str(q['password'])[:200]
         if not c['host'] or any(x.isspace() for x in c['host']): raise ValueError('enter the host name or address of the broker')
         if re.search(r'[+#\s]|^/|/$|//|^\$', c['base']): raise ValueError('the first part of the topics must not contain spaces, + or #, and no / at its ends')
         if re.search(r'[+#/\s]', c['node']): raise ValueError('the node name must not contain spaces, /, + or #')
-        if q.get('ca'):
-            t = str(q['ca'])
-            try: ssl.create_default_context().load_verify_locations(cadata=t)
-            except (ssl.SSLError, ValueError): raise ValueError('this is not a certificate in PEM form') from None
-            system.write(mqtt.CA, t.strip() + '\n')
+        if any(re.search(r'[+#/]', c[k]) for k in ('sp_group', 'sp_node', 'sp_host')): raise ValueError('Sparkplug names must not contain /, + or #')
+        if c['sparkplug'] and (not c['sp_group'] or c['sp_group'] == 'STATE'): raise ValueError('enter a group for Sparkplug B')
+        if not c['json'] and not c['sparkplug']: raise ValueError('choose the normal topics, Sparkplug B or both')
+        if q.get('ca'): save_ca(mqtt.CA, q['ca'])
         if c['tls'] == 'own' and not os.path.exists(mqtt.CA): raise ValueError('add the certificate of the broker')
         old = os.umask(0o077)
         try: system.write(mqtt.CONFIG, json.dumps(c, indent=1))
@@ -328,6 +333,46 @@ class Server:
     async def get_logset(self, r): return web.json_response(await asyncio.to_thread(system.log_settings))
     async def post_logset(self, r):
         q = await r.json(); await asyncio.to_thread(system.set_log_settings, int(q['days']), int(q['megabytes'])); return await self.get_logset(r)
+    async def get_logcount(self, r): return web.json_response({'count': await asyncio.to_thread(journal.count, dict(r.query))})
+    async def post_logclear(self, r):
+        q = {k: str(v) for k, v in (await r.json()).items()}; system.log_filter(q)
+        if self.clearing.locked(): raise ValueError('entries are being deleted already')
+        async with self.clearing: n = await asyncio.shield(asyncio.to_thread(journal.clear, q))
+        print(f'{n} log entries deleted from the web page by {r.remote}', flush=True); return web.json_response({'deleted': n})
+
+    # --- syslog server
+    def syslog_status(self):
+        on = system.enabled('pfc200-syslog'); st = {}
+        if on:
+            try: st = json.loads(system.read(forward.STATE, '{}'))
+            except ValueError: pass
+        return {'on': on, 'state': st, 'config': forward.load(), 'has_ca': os.path.exists(forward.CA)}
+    async def get_syslog(self, r): return web.json_response(await asyncio.to_thread(self.syslog_status))
+    @staticmethod
+    def syslog_config(q, on):
+        c = forward.load()
+        if 'port' in q: c['port'] = modbus.number(q, 'port', 1, 65535)
+        if 'priority' in q: c['priority'] = modbus.number(q, 'priority', 0, 7)
+        for k, ok in (('transport', ('udp', 'tcp', 'tls')), ('tls', ('system', 'own', 'insecure')), ('format', ('rfc5424', 'rfc3164'))):
+            if k in q:
+                if q[k] not in ok: raise ValueError(f'{k}: this value is not possible')
+                c[k] = q[k]
+        if 'host' in q: c['host'] = str(q['host']).strip()[:200]
+        if on and not c['host'] or re.search(r'[\s/]', c['host']): raise ValueError('enter the host name or address of the syslog server')
+        if q.get('ca'): save_ca(forward.CA, q['ca'])
+        if c['transport'] == 'tls' and c['tls'] == 'own' and not os.path.exists(forward.CA): raise ValueError('add the certificate of the syslog server')
+        system.write(forward.CONFIG, json.dumps(c, indent=1))
+    @staticmethod
+    def syslog_switch(on):
+        if not on or not system.enabled('pfc200-syslog'): system.run('systemctl', 'stop', 'pfc200-syslog', check=False); system.run('systemctl', 'clean', '--what=state', 'pfc200-syslog', check=False)     # starts with the present
+        system.switch('pfc200-syslog', on, forward.STATE, lambda s: s.get('connected') or s.get('error'))
+    async def post_syslog(self, r):
+        q = await r.json(); on = bool(q.get('on', (await asyncio.to_thread(self.syslog_status))['on']))
+        await asyncio.to_thread(self.syslog_config, q, on); await asyncio.to_thread(self.syslog_switch, on); return await self.get_syslog(r)
+    async def post_syslogtest(self, r):
+        p = min(5, forward.load()['priority'])          # a level that is sent
+        await asyncio.to_thread(system.run, 'logger', '-t', 'pfc200-web', '-p', 'user.' + ('emerg', 'alert', 'crit', 'err', 'warning', 'notice')[p], 'Test message for the syslog server'); return web.json_response({})
+
     async def get_logfile(self, r):
         resp = web.StreamResponse(headers={'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': f'attachment; filename="{system.read("/proc/sys/kernel/hostname")}-log.txt"'})
         p = await asyncio.create_subprocess_exec('journalctl', '--no-pager', '-o', 'short-iso', stdout=subprocess.PIPE); await resp.prepare(r)
@@ -523,11 +568,11 @@ class Server:
         await self.network_back()
         app = web.Application(middlewares=[self.guard], client_max_size=2 << 20); a = app.router
         a.add_get('/', self.index); a.add_static('/static/', STATIC)
-        for path, fn in {'session': self.get_session, 'status': self.get_status, 'history': self.get_history, 'io': self.get_io, 'logs': self.get_logs, 'logs/settings': self.get_logset,
+        for path, fn in {'session': self.get_session, 'status': self.get_status, 'history': self.get_history, 'io': self.get_io, 'logs': self.get_logs, 'logs/settings': self.get_logset, 'logs/count': self.get_logcount, 'logs/syslog': self.get_syslog,
                          'logs/file': self.get_logfile, 'storage': self.get_storage, 'storage/folders': self.get_folders, 'storage/backup': self.get_backup, 'settings': self.get_settings,
                          'mqtt': self.get_mqtt, 'mqtt/client': self.get_mqttclient, 'panel': self.get_panel, 'eip/scanner': self.get_scanner, 'opcua': self.get_opcua, 'opcua/cert': self.get_opcuacert, 'broker': self.get_broker, 'broker/cert': self.get_brokercert, 'timezones': self.get_timezones, 'logo': self.get_logo, 'shell': self.get_shell}.items(): a.add_get('/api/' + path, fn)
         for path, fn in {'setup': self.post_setup, 'login': self.post_login, 'logout': self.post_logout, 'password': self.post_password, 'io/{action}': self.post_io, 'client': self.post_client,
-                         'logs/settings': self.post_logset, 'storage/copy': self.post_copy, 'settings/{what}': self.post_settings, 'network': self.post_network, 'network/confirm': self.post_confirm,
+                         'logs/settings': self.post_logset, 'logs/clear': self.post_logclear, 'logs/syslog': self.post_syslog, 'logs/syslog/test': self.post_syslogtest, 'storage/copy': self.post_copy, 'settings/{what}': self.post_settings, 'network': self.post_network, 'network/confirm': self.post_confirm,
                          'logo': self.post_logo, 'power': self.post_power, 'mqtt': self.post_mqtt, 'opcua/{action}': self.post_opcua, 'broker/{action}': self.post_broker}.items(): a.add_post('/api/' + path, fn)
         a.add_delete('/api/logo', self.delete_logo)
         self.runner = web.AppRunner(app, access_log=None, handler_cancellation=True); await self.runner.setup(); await web.TCPSite(self.runner, None, PORT, shutdown_timeout=1).start()

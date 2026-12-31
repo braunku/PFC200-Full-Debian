@@ -1,5 +1,5 @@
 """Reads and changes settings of the Debian system."""
-import base64, collections, glob, ipaddress, json, os, re, shutil, subprocess, time
+import base64, collections, glob, ipaddress, json, os, re, shutil, ssl, struct, subprocess, time
 
 NETDIR = '/etc/systemd/network'
 JOURNALD = '/etc/systemd/journald.conf.d/pfc200-web.conf'
@@ -22,6 +22,14 @@ def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + '.new', 'w') as f: f.write(text); f.flush(); os.fsync(f.fileno())
     os.replace(path + '.new', path)
+
+
+def tls_context(mode, ca):
+    """mode: system (public certificate), own (certificate file), insecure (encrypted, but anybody could be the other side)"""
+    if mode == 'own': return ssl.create_default_context(cafile=ca)
+    x = ssl.create_default_context()
+    if mode == 'insecure': x.check_hostname = False; x.verify_mode = ssl.CERT_NONE
+    return x
 
 
 class Cache:
@@ -157,20 +165,37 @@ def boot_device():
 PURPOSE = {'boot': 'Bootloader (never changed)', 'log_backup': 'WAGO log backup', 'settings': 'WAGO settings', 'rootfs.1': 'WAGO system 1 and boot entry',
            'rootfs.2': 'WAGO system 2', 'home1': 'WAGO data 1', 'home2': 'WAGO data 2', 'pfc200-root': 'Debian', 'debian-root': 'Debian', 'PFC200': 'Settings for the first start (pfc200.conf)'}
 
+def usage(dev, mounts):
+    """(used, free) of a partition. One that is not mounted stays so: only its ext4 superblock is read."""
+    m = [x for x in mounts or [] if x and x[0] == '/']
+    if m: s = os.statvfs(m[0]); return (s.f_blocks - s.f_bfree) * s.f_frsize, s.f_bavail * s.f_frsize
+    try:
+        with open('/dev/' + dev, 'rb') as f: f.seek(1024); b = f.read(1024)
+    except OSError: return None
+    if len(b) < 1024 or b[56:58] != b'\x53\xef': return None
+    u = lambda o: struct.unpack_from('<I', b, o)[0]; big = u(0x60) & 0x80        # the 64bit feature has more digits
+    total, free = u(4) | (u(0x150) << 32 if big else 0), u(12) | (u(0x158) << 32 if big else 0); size = 1024 << u(24)
+    return ((total - free) * size, free * size) if free <= total else None
+
 def storage():
     out = []
-    for d in json.loads(run('lsblk', '-J', '-b', '-o', 'NAME,SIZE,FSTYPE,LABEL,PARTTYPE,TYPE'))['blockdevices']:
+    for d in json.loads(run('lsblk', '-J', '-b', '-o', 'NAME,SIZE,FSTYPE,LABEL,PARTTYPE,TYPE,MOUNTPOINTS'))['blockdevices']:
         if d['type'] != 'disk' or not re.fullmatch(r'mmcblk\d', d['name']): continue
         parts = []
         for p in d.get('children', []):
             if p['parttype'] == '0x5': continue
             q = {'name': p['name'], 'size': p['size'], 'fs': p['fstype'], 'label': p['label'], 'purpose': PURPOSE.get(p['label'], ''), 'root': p['name'] == root_device()}
-            if q['root']: s = os.statvfs('/'); q['used'] = (s.f_blocks - s.f_bfree) * s.f_frsize; q['free'] = s.f_bavail * s.f_frsize
+            if u := usage(p['name'], p.get('mountpoints')): q['used'], q['free'] = u
             parts.append(q)
+        # the disk we run from: how full Debian is. Any other: everything that is not free, with partitions that cannot be read as full
+        root = next((p for p in parts if p['root']), None); free = sum(p.get('free', 0) for p in parts)
+        total = {'used': root['used'], 'free': root['free']} if root else {'used': d['size'] - free, 'free': free} if any('free' in p for p in parts) else {}
         s = f"/sys/block/{d['name']}/device/"; life = read(s + 'life_time').split()
-        out.append({'name': d['name'], 'size': d['size'], 'title': 'SD card' if d['name'] == 'mmcblk0' else 'Internal flash', 'model': read(s + 'name'), 'parts': parts,
+        out.append({'name': d['name'], 'size': d['size'], 'title': 'SD card' if d['name'] == 'mmcblk0' else 'Internal flash', 'model': read(s + 'name'), 'parts': parts, 'root': bool(root), **total,
                     'wear': max((int(x, 16) for x in life), default=0) or None, 'spare': {'0x01': 'normal', '0x02': 'warning', '0x03': 'urgent'}.get(read(s + 'pre_eol_info'))})
     return {'boot': boot_device(), 'disks': out}
+
+def other_disks(): return [{'name': d['title'], 'used': d['used'], 'total': d['used'] + d['free']} for d in storage()['disks'] if not d['root'] and 'used' in d]
 
 FOLDERS = {'/usr': 'Programs', '/var/lib': 'Program data and package lists', '/var/cache': 'Package cache', '/var/log': 'Logs', '/home': 'Home folders', '/boot': 'Kernels', '/etc': 'Settings'}
 
@@ -181,9 +206,10 @@ def folders():
 
 
 # --- logs
-def logs(q):
-    n = min(max(int(q.get('lines', 200)), 1), 2000); cmd = ['journalctl', '-o', 'json', '--no-pager', '-n', str(n), '--output-fields=MESSAGE,PRIORITY,SYSLOG_IDENTIFIER,_COMM,_SYSTEMD_UNIT']
-    p = q.get('priority', '7')
+JOURNAL = ['-D', os.environ['PFC200_JOURNAL']] if os.environ.get('PFC200_JOURNAL') else []       # another directory for tests
+
+def log_filter(q):
+    cmd = []; p = q.get('priority', '7')
     if p not in tuple('01234567'): raise ValueError('unknown priority')
     if p != '7': cmd += ['-p', p]
     if q.get('unit'):
@@ -192,6 +218,11 @@ def logs(q):
     if q.get('since') in ('1h', '24h', '7d'): cmd.append('--since=-' + q['since'])
     if q.get('boot') == '1': cmd.append('-b')
     if q.get('search'): cmd += ['-g', re.escape(q['search'][:200]), '--case-sensitive=no']
+    return cmd
+
+def logs(q):
+    n = min(max(int(q.get('lines', 200)), 1), 2000)
+    cmd = ['journalctl', *JOURNAL, '-o', 'json', '--no-pager', '-n', str(n), '--output-fields=MESSAGE,PRIORITY,SYSLOG_IDENTIFIER,_COMM,_SYSTEMD_UNIT', *log_filter(q)]
     if q.get('after'): cmd.append('--after-cursor=' + q['after'][:300])
     out = []
     for l in run(*cmd, timeout=60, check=False).splitlines():
