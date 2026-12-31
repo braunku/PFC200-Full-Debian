@@ -2,6 +2,7 @@
 """Load the KBUS co-processor's program into its RAM through the chip's serial boot loader."""
 import functools, operator, os, select, sys, termios, time, tty
 
+FIRMWARE = '/var/lib/pfc200-kbus'
 SYS = '/sys/class/wago/system/'
 B1, B2 = termios.B19200, termios.B115200
 
@@ -48,6 +49,17 @@ def main(folder):
         send(size); send(l3)
     else: sys.exit('unexpected stage 2 answer, stopping')
     if expect('program start', timeout=20) != b'\x42': sys.exit('program did not start')
-    print('KBUS program running')
+    os.close(fd)
+    import kbus
+    b = kbus.KBus()
+    print(f'KBUS running, {b.count} module(s), {b.size} byte(s) of process data')
 
-main(sys.argv[1])
+for attempt in range(3):
+    try:
+        main(sys.argv[1] if len(sys.argv) > 1 else FIRMWARE)
+        break
+    except (OSError, SystemExit) as e:
+        print(f'attempt {attempt + 1} failed: {e}')
+        time.sleep(1)
+else:
+    sys.exit('KBUS could not be started')

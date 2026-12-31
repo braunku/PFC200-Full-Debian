@@ -1,0 +1,16 @@
+[Unit]
+Description=Start the I/O module bus (KBUS)
+ConditionPathExists=/var/lib/pfc200-kbus/XE164L1.bin
+ConditionPathExists=/var/lib/pfc200-kbus/XE164L2.bin
+ConditionPathExists=/var/lib/pfc200-kbus/XE164L3.bin
+Wants=dev-kbus0.device
+After=dev-kbus0.device
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/sbin/pfc200-kbus-load
+
+[Install]
+WantedBy=multi-user.target

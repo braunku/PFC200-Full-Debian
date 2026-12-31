@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+	install -d -m 700 /var/lib/pfc200-kbus
+	[ -n "$2" ] || systemctl enable pfc200-kbus >/dev/null 2>&1 || true
+	if [ -d /run/systemd/system ]; then
+		systemctl daemon-reload || true
+		udevadm control --reload || true
+		udevadm trigger --name-match=kbus0 || true
+	fi
+fi

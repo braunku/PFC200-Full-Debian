@@ -1,9 +1,11 @@
+#!/usr/bin/python3
+"""Switch the first 8 outputs on one after another. Usage: kbus-walk [laps]"""
 import sys, kbus
 b = kbus.KBus()
 print('modules', b.count, 'bytes', b.size, 'mux', b.mux, 'bits/kind', b.modules())
 print('all off', b.hold(0.5), b.status())
 try:
-    for lap in range(int(sys.argv[1])):
+    for lap in range(int(sys.argv[1]) if len(sys.argv) > 1 else 1):
         for ch in range(8):
             b.out[0] = 1 << ch
             n, r = b.hold(0.5)

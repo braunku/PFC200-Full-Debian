@@ -1,0 +1,1 @@
+KERNEL=="kbus0", TAG+="systemd"

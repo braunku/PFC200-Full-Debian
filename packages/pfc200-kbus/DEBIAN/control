@@ -1,0 +1,12 @@
+Package: pfc200-kbus
+Version: 1.0
+Architecture: all
+Maintainer: PFC200 Jailbreak <root@localhost>
+Section: admin
+Priority: optional
+Depends: python3, systemd, udev, linux-image-pfc200 (>= 6.12.122-3)
+Description: I/O module bus (KBUS) of the WAGO PFC200 G2 (750-8212)
+ Starts the bus co-processor at boot and gives Python access to the I/O modules.
+ The co-processor program is WAGO's and not included: copy XE164L1.bin,
+ XE164L2.bin and XE164L3.bin from /etc/specific of the stock firmware to
+ /var/lib/pfc200-kbus. Without them the service does nothing.
