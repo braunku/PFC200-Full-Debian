@@ -58,8 +58,10 @@ for c in python3 pip3 git gdb make sudo; do t "$c runs" $C $c --version; done
 t "python venv" $C python3 -m venv /root/v
 t "sshd configuration" sh -c "mkdir -p $R/run/sshd; $C ssh-keygen -A && $C sshd -T | grep -qx 'passwordauthentication no' && $C sshd -T | grep -qx 'permitrootlogin no'"
 t "units enabled" sh -c "$C systemctl is-enabled ssh systemd-networkd systemd-resolved pfc200-firstboot pfc200-mac pfc200-serial pfc200-led-ready pfc200-kbus pfc200-iod pfc200-web"
-t "unit files valid" sh -c "$C systemd-analyze verify --man=no pfc200-firstboot.service pfc200-mac.service pfc200-serial.service pfc200-led-ready.service pfc200-kbus.service pfc200-iod.service pfc200-web.service pfc200-mqtt.service"
+t "unit files valid" sh -c "$C systemd-analyze verify --man=no pfc200-firstboot.service pfc200-mac.service pfc200-serial.service pfc200-led-ready.service pfc200-kbus.service pfc200-iod.service pfc200-web.service pfc200-mqtt.service pfc200-opcua.service"
 t "MQTT is installed and off" sh -c "$C python3 -I -c 'import pfc200web.mqtt, pfc200web.broker' && $C test -x /usr/sbin/mosquitto && [ \"\$($C systemctl is-enabled mosquitto)\" = disabled ] && [ \"\$($C systemctl is-enabled pfc200-mqtt)\" = disabled ] && ! ls $R/etc/mosquitto/conf.d/*.conf"
+t "OPC UA and EtherNet/IP are installed and off" sh -c "$C python3 -I -c 'import pfc200web.opcua, pfc200web.eipscan, eip, pfc200panel' && ! grep -q . $R/etc/pfc200/io.json 2>/dev/null && ! $C systemctl is-enabled pfc200-opcua && ! ls $R/etc/pfc200/opcua.key"
+t "the OPC UA server program runs" sh -c "printf 'port\t14840\ngo\n' | $C /usr/lib/pfc200-opcua/pfc200-opcua-server | grep -qx ready"
 t "web pages load, no password or setup code built in" sh -c "$C python3 -I -c 'import pfc200web.__main__, kbus, kbus_map' && ! ls $R/etc/pfc200/web-password $R/etc/pfc200/web-setup-code"
 t "no WAGO userspace or RAUC" sh -c "! $C dpkg-query -W -f '\${Package}\n' | grep -iE 'rauc|codesys|wago|wbm'"
 t "kernel is not PREEMPT_RT" sh -c "! grep -q '^CONFIG_PREEMPT_RT=y' $R/boot/config-*"

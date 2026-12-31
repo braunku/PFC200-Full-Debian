@@ -7,7 +7,8 @@ import paho.mqtt.client as paho
 
 D = tempfile.mkdtemp(); PORT = 18831; P = 'plant/line1/node1'
 MODULES = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), 'data/modules.json')
-ENV = {**os.environ, 'PFC200_IOD_SOCKET': f'{D}/iod.sock', 'PFC200_IOD_CONFIG': f'{D}/io.json', 'PFC200_ETC': D, 'PFC200_MQTT_STATE': f'{D}/state.json'}
+ENV = {**os.environ, 'PFC200_IOD_SOCKET': f'{D}/iod.sock', 'PFC200_IOD_CONFIG': f'{D}/io.json', 'PFC200_ETC': D, 'PFC200_MQTT_STATE': f'{D}/state.json',
+       'PFC200_SWITCH': f'{D}/switch', 'PFC200_LEDS': f'{D}/leds', 'PFC200_PANEL_RUN': f'{D}/panel', 'PATH': f'{D}:' + os.environ['PATH']}
 bad = 0; got = {}; replies = []; running = {}
 
 def check(what, ok, info=''):
@@ -36,6 +37,7 @@ def message(cl, u, m):
     if t == 'reply': replies.append(v)
     else: got[t] = v
 
+open(f'{D}/switch', 'w').write('stop'); open(f'{D}/systemctl', 'w').write('#!/bin/sh\n'); os.chmod(f'{D}/systemctl', 0o755)      # no real switch, LED or service
 open(f'{D}/m.conf', 'w').write(f'listener {PORT} 127.0.0.1\nallow_anonymous true\n')
 try:
     broker(); start('iod', '/usr/sbin/pfc200-iod', '--simulate', MODULES); time.sleep(2)
@@ -58,6 +60,14 @@ try:
     before = got['modules/4']['outputs']['1']; r = send('io/set', {'modules': {'4': {'outputs': {'1': True}}, '9': {'outputs': {'1': True}}}}); time.sleep(0.4)
     check('one wrong item: nothing is written', r['ok'] is False and got['modules/4']['outputs']['1'] == before)
     check('get modules', len(send('get', 'modules')['data']['modules']) == 7)
+    check('switch and LEDs are published', got['panel']['switch'] == {'position': 'stop', 'mode': 'remote', 'run': True, 'rst': False} and got['panel/switch'] == 'stop' and got['panel/run'] is True and got['panel/leds/u7'] == 'off', got.get('panel'))
+    r = send('panel/leds/u1/set', 'red'); check('LEDs in local mode: refused', r['ok'] is False and 'local' in r['error'], r); iod(op='config', set={'leds': 'remote', 'gate': ['outputs']})
+    check('LED red, plain and as JSON', send('panel/leds/u1/set', 'red')['ok'] and send('panel/set', {'leds': {'u2': 'green-blink', 'u3': 3}})['ok'] and wait(lambda: (got['panel/leds/u1'], got['panel/leds/u2'], got['panel/leds/u3']) == ('red', 'green-blink', 'orange')), replies[-1:])
+    for t, v in (('panel/leds/u8/set', 'red'), ('panel/leds/u1/set', 'pink'), ('panel/run/set', '7'), ('panel/set', '{"x":1}')): r = send(t, v); check(f'refused: {t} {v}', bool(r) and r['ok'] is False, r)
+    send('modules/3/outputs/1/set', 'true'); check('STOP: outputs off, writes refused with the reason', send('panel/run/set', 'false')['ok'] and wait(lambda: got['status'].get('reason') == 'the controller is at STOP' and got['modules/3']['outputs']['1'] is False) and send('modules/3/outputs/1/set', 'true')['ok'] is False, got['status'])
+    check('RUN by the same way', send('panel/run/set', 'true')['ok'] and wait(lambda: got['status']['writable'] and got['panel/run'] is True)); iod(op='config', set={'switch': 'local'}); r = send('panel/run/set', 'true'); check('switch in local mode: refused', r['ok'] is False, r)
+    open(f'{D}/switch', 'w').write('run'); check('switch turned: RUN', wait(lambda: got['panel/run'] is True and got['panel/switch'] == 'run')); iod(op='config', set={'switch': 'remote', 'gate': [], 'leds': 'local'}); check('get panel', 'leds' in send('get', 'panel')['data'])
+    iod(op='config', set={'writer': 'opcua'}); check('OPC UA chosen: MQTT only reads', wait(lambda: 'OPC UA' in got['status'].get('reason', ''))); iod(op='config', set={'writer': 'auto'}); wait(lambda: got['status']['writable'])
     n = len(replies); c.publish(f'{P}/modules/3/outputs/5/set', 'true', 1, True); time.sleep(1); live = len(replies) - n; stop('bridge'); time.sleep(1)
     check('bridge stopped: offline, outputs off', got['status'] == {'online': False} and iod(op='status')['image']['out'].strip('0') == '', iod(op='status')['image']['out'])
     n = len(replies); bridge(); wait(lambda: got['status']['online']); time.sleep(1); check('a retained write is ignored at the start', live == 1 and len(replies) == n and got['modules/3']['outputs']['5'] is False)
