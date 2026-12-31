@@ -14,7 +14,7 @@ RUN rm -f /etc/apt/sources.list.d/*; \
    crossbuild-essential-armhf bc bison flex kmod cpio rsync python3 xz-utils zstd \
    libssl-dev libelf-dev debhelper device-tree-compiler patch git ca-certificates \
    mmdebstrap qemu-user arch-test libarchive13t64 e2fsprogs dosfstools mtools fdisk util-linux uidmap \
-   apt-utils gnupg gpgv file fakeroot \
+   apt-utils gnupg gpgv file fakeroot libopen62541-1.4-dev:armhf \
    "linux-source-6.12=${KERNEL_DEB_VERSION}" && \
  mkdir -p /opt/debian-kernel && cd /opt/debian-kernel && \
  apt-get download "linux-image-${KERNEL_ABI}:armhf" && dpkg-deb -x linux-image-*.deb x && \

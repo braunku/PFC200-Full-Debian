@@ -1,0 +1,10 @@
+Package: pfc200-opcua
+Version: 1.0
+Architecture: armhf
+Maintainer: PFC200 Jailbreak <root@localhost>
+Section: admin
+Priority: optional
+Depends: libc6, libopen62541-1.4
+Description: OPC UA server program for the web pages of the WAGO PFC200 G2
+ Speaks OPC UA for pfc200-web, which starts it as an unprivileged user and decides about
+ values, logins and certificates. Does nothing by itself. Uses the library open62541 (MPL-2.0).

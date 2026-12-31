@@ -15,7 +15,7 @@ export SOURCE_DATE_EPOCH=$(date -u -d "${SNAPSHOT_DEBIAN:0:8}" +%s)
 S=http://snapshot.debian.org/archive
 mmdebstrap --mode=root --format=tar --architectures=armhf --variant=important --components=main \
   --aptopt='Acquire::Check-Valid-Until "false"' --aptopt='Acquire::Retries "5"' --aptopt='APT::Install-Recommends "false"' \
-  --include=systemd-sysv,systemd-resolved,systemd-timesyncd,dbus,udev,openssh-server,sudo,python3,python3-pip,python3-venv,gcc,g++,make,git,gdb,ca-certificates,iproute2,iputils-ping,locales,kmod,fdisk,dosfstools,e2fsprogs,util-linux-extra,i2c-tools,ethtool,curl,less,nano,pfc200-base,pfc200-kbus,pfc200-web \
+  --include=systemd-sysv,systemd-resolved,systemd-timesyncd,dbus,udev,openssh-server,sudo,python3,python3-pip,python3-venv,gcc,g++,make,git,gdb,ca-certificates,iproute2,iputils-ping,locales,kmod,fdisk,dosfstools,e2fsprogs,util-linux-extra,i2c-tools,ethtool,curl,less,nano,pfc200-base,pfc200-kbus,pfc200-web,pfc200-opcua \
   --customize-hook='/src/rootfs/customize.sh "$1"' \
   trixie - \
   "deb $S/debian/$SNAPSHOT_DEBIAN trixie main" \

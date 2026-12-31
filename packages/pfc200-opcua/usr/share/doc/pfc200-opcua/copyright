@@ -1,0 +1,2 @@
+pfc200-opcua-server: GPL-2.0-only, source in packages/pfc200-opcua/src of the project PFC200 Full Debian.
+It is linked with open62541 (MPL-2.0) from Debian's package libopen62541-1.4, which is not part of this package.
