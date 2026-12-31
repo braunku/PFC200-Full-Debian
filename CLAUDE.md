@@ -4,7 +4,8 @@ Debian 13 armhf for the WAGO PFC200 G2 750-8212. Only this model; never mix in f
 
 ## Commands
 - `./build.sh` builds everything in a container; `test/check-image.sh` checks the result
-- `test/io-service.py` tests the Modbus server and manual mode on the PC with simulated modules
+- `test/io-service.py` tests Modbus, manual mode, front panel and EtherNet/IP on the PC with simulated modules
+- `test/opcua.py SERVER` tests OPC UA on the PC with asyncua; compile `packages/pfc200-opcua/src` for the PC first
 - `test/mqtt.py` tests the MQTT bridge with simulated modules; it runs on the controller
 - `scripts/pfc-ssh 'cmd' </dev/null` runs a command on the test device (credentials in `.env`)
 - After changing `kernel/`, raise `PFC_KERNEL_REVISION` in `versions.env`; after changing `packages/`, raise that package's version
@@ -24,9 +25,16 @@ Debian 13 armhf for the WAGO PFC200 G2 750-8212. Only this model; never mix in f
   docs/KBUS.md is the programming guide for the bus and must match the code. `status()` blocks the bus for 59 ms.
   `kbus_map.py` turns bus frames into the process image; it was compared with WAGO's library, see docs/WEB.md.
 - `pfc200-web` runs as root on port 80. No default password. Text from the system goes into the page with `textContent`, never as HTML.
-- `pfc200-mqtt` (`pfc200web/mqtt.py`) connects the I/O service to a broker; docs/MQTT.md is the API and must match. Only one writer at a
-  time: manual mode, then Modbus, then MQTT. MQTT holds its outputs with a lease, so they go off when it dies.
-- `PFC200_ETC`, `PFC200_WEB_PORT`, `PFC200_IOD_SOCKET` start a second web page for tests without touching the user's settings.
+- `pfc200-mqtt` (`pfc200web/mqtt.py`) connects the I/O service to a broker; docs/MQTT.md is the API and must match. The names and rules
+  that MQTT and OPC UA share are in `nodeio.Node`.
+- Only one writer at a time: manual mode, then the setting `writer`; `auto` = Modbus, EtherNet/IP, OPC UA, MQTT, the first that is on. MQTT and OPC UA
+  hold their outputs with a lease, so they go off when the service dies.
+- `pfc200panel.py` (in `pfc200-iod`) reads the RUN/STOP switch and is the only writer of the LEDs. STOP holds services back with flag files in
+  `/run/pfc200-panel`, which their units check. In remote mode STOP may only hold the outputs. docs/PANEL.md.
+- `eip.py`: EtherNet/IP adapter and scanner, own implementation. Instances 101 to 109 are from the 750-341 manual. docs/ETHERNETIP.md must match.
+- `pfc200-opcua` (`pfc200web/opcua.py`) decides everything; the C program `pfc200-opcua-server` only speaks the protocol, as `nobody`. docs/OPCUA.md must match.
+- `PFC200_ETC`, `PFC200_WEB_PORT`, `PFC200_IOD_SOCKET` start a second web page for tests without touching the user's settings. A second
+  `pfc200-iod` also needs `PFC200_SWITCH`, `PFC200_LEDS`, `PFC200_PANEL_RUN` and a harmless `systemctl` in `PATH`, or it switches real LEDs and services.
 - `pfc200-copy-to-flash` writes the internal storage: never run it on a real controller without approval. Test it with a loop device (`PFC200_TEST_FLASH`).
 
 ## Hardware facts (sources in docs/BOOT.md)

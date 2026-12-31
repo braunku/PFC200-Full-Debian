@@ -20,9 +20,9 @@ Follow these in every program that uses the bus directly.
    This is not a safety function.
 
 ## Which level to use
-| Level | Use it when | Keeps web page, Modbus and MQTT |
+| Level | Use it when | Keeps web page and all protocols |
 |---|---|---|
-| 1. [MQTT](MQTT.md) or [Modbus](WEB.md#modbus-server) | the program is on another machine, or 100 ms is fast enough | yes |
+| 1. [MQTT](MQTT.md), [OPC UA](OPCUA.md), [EtherNet/IP](ETHERNETIP.md) or [Modbus](WEB.md#modbus-server) | the program is on another machine, or 100 ms is fast enough | yes |
 | 2. Socket of `pfc200-iod` | a local program; a new value reaches the outputs within about 10 ms, once a second within 70 ms | yes |
 | 3. Python module `kbus` | the program must control the bus cycle itself | no |
 | 4. `ioctl` on `/dev/kbus0` | the same in C or another language | no |
@@ -32,19 +32,21 @@ Levels 2 to 4 need root.
 ```
 modules ── KBUS ── co-processor (XE164) ── SPI ── spi-wago-kbus (kernel) ── /dev/kbus0
                                                                                │
-                                   kbus.py + kbus_map.py ── pfc200-iod ── /run/pfc200-iod.sock ── web page, MQTT
-                                                                  └── Modbus TCP and RTU
+                                   kbus.py + kbus_map.py ── pfc200-iod ── /run/pfc200-iod.sock ── web page, MQTT, OPC UA
+                                                                  └── Modbus TCP and RTU, EtherNet/IP
 ```
 
 | File | Content |
 |---|---|
 | `/usr/lib/python3/dist-packages/kbus.py` | device access, process image |
 | `/usr/lib/python3/dist-packages/kbus_map.py` | frame layout for all module types |
+| `/usr/lib/python3/dist-packages/pfc200panel.py` | RUN/STOP switch and LEDs |
+| `/usr/lib/python3/dist-packages/eip.py` | EtherNet/IP adapter and scanner |
 | `/usr/sbin/pfc200-iod` | I/O service: cycle, socket, Modbus |
 | `/usr/sbin/pfc200-kbus-load` | loads the co-processor's program |
 | `kernel/patches/0009-…KBUS….patch` | kernel driver |
 
-In the repository the first four are under `packages/pfc200-kbus/`.
+In the repository the first six are under `packages/pfc200-kbus/`.
 
 ## The process image
 All levels number inputs and outputs the same way, like a WAGO fieldbus coupler. There is one image for inputs and one for
@@ -71,23 +73,26 @@ Unix stream socket `/run/pfc200-iod.sock`, root only. Send one JSON object per l
 
 | Request | Effect |
 |---|---|
-| `{"op": "status"}` | modules, process image, state of the bus and of the Modbus server |
-| `{"op": "manual", "id": "<your id>", "start": true}` | take over the outputs. Locks out Modbus and MQTT |
+| `{"op": "status"}` | modules, process image, state of the bus, the servers and the front panel |
+| `{"op": "manual", "id": "<your id>", "start": true}` | take over the outputs. Locks out all protocols. Refused while STOP holds the outputs back |
 | `{"op": "manual", "id": "<your id>"}` | keep them. At least every 15 s, otherwise all outputs go off. A write counts too |
 | `{"op": "write", "id": "<your id>", "bit": 0, "value": 1}` | digital output, by digital channel number |
 | `{"op": "write", "id": "<your id>", "word": 0, "value": 16384}` | word of the output image, 0 to 65535 |
 | `{"op": "manual_end", "id": "<your id>"}` | all outputs off, give the outputs back |
 | `{"op": "rescan"}` | look for modules again; outputs go off for a moment |
+| `{"op": "panel"}` | RUN/STOP switch and USR LEDs. Needs no manual mode |
+| `{"op": "panel", "run": true, "leds": {"u1": "green"}}` | set them, both parts optional, only in remote mode: see [PANEL.md](PANEL.md) |
 
 This is the "manual mode" of the web page: only one user at a time, and a second `start` with another id is refused.
-`config` and `mqtt_write` are for the web page and the MQTT service. Do not use them in other programs.
+`config`, `source_write` and a `status` request with `lease` are for the web page, MQTT and OPC UA. Do not use them in other programs.
 
 Important fields of the `status` answer:
 
 | Field | Meaning |
 |---|---|
 | `running`, `error` | is the bus running, and if not, why |
-| `writer` | who may write: `manual`, `modbus` or `mqtt` |
+| `writer` | who may write: `manual`, `modbus`, `eip`, `opcua` or `mqtt` |
+| `panel` | `switch` and `leds`. `outputs` in `panel.switch.blocked` means: STOP, all outputs are held off |
 | `modules[]` | `id` (see [module identification](#module-identification)), `bits`, `kind`, and `in` and `out` as `[first bit in the image, number of bits]` |
 | `image.in`, `image.out` | process images as hex. Words are little-endian |
 | `image.in_first`, `image.out_first` | first digital bit of the image; the digital channel number is counted from here |
@@ -203,8 +208,8 @@ RestartSec=2
 [Install]
 WantedBy=multi-user.target
 ```
-`sudo systemctl disable --now pfc200-iod && sudo systemctl enable --now my-io`. The I/O page, the Modbus server and the module topics of
-MQTT do not work meanwhile. `pfc200-kbus.service` loads the co-processor and must stay enabled.
+`sudo systemctl disable --now pfc200-iod && sudo systemctl enable --now my-io`. The I/O page, the front panel, Modbus, EtherNet/IP and the modules in
+MQTT and OPC UA do not work meanwhile. `pfc200-kbus.service` loads the co-processor and must stay enabled.
 
 ## Level 4: /dev/kbus0
 Character device, root only. Everything is little-endian. Frames and commands are limited to 4096 bytes. A call blocks until the

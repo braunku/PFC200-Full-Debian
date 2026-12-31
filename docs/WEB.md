@@ -11,10 +11,13 @@ HTTPS under Setup, or use the pages only in a network you trust. Whoever has the
 |---|---|
 | Status | Health checks, open ports, and processor, memory and storage use over the last 10 minutes, hour or day |
 | I/O modules | Picture of the node with live LEDs, a card for every module with all its values, manual mode |
+| Front panel | RUN/STOP switch and USR LEDs, and who controls them: see [PANEL.md](PANEL.md) |
 | Modbus server | Makes the controller answer like a WAGO coupler, by TCP, RTU or both. Off until you switch it on |
 | Modbus client | Sends requests to any device by TCP, or by RTU on the serial port, and shows the raw frames |
 | MQTT | Publishes the modules and the state of the controller, and accepts writes: see [MQTT.md](MQTT.md) |
 | MQTT broker | Mosquitto on the controller: start, users, encryption, and a test client |
+| EtherNet/IP | Adapter for a PLC, and a scanner to test it: see [ETHERNETIP.md](ETHERNETIP.md) |
+| OPC UA | Server with or without encryption, users, certificates: see [OPCUA.md](OPCUA.md) |
 | Logs | System log with search and live view; how many days or megabytes are kept |
 | Storage | Partitions, what uses the space, the boot device, copy to the internal flash |
 | Shell | A terminal in the browser, logged in as the normal user |
@@ -27,6 +30,8 @@ one, so a wrong address cannot lock you out.
 
 ## Status
 ![Status page](images/web-status.png)
+
+Click a USR LED to switch it, or let all of them blink to find this controller among others.
 
 ## I/O modules
 ![I/O modules page in manual mode](images/web-io.png)
@@ -43,15 +48,25 @@ changes the size. Each module has a card in the colour of its type:
 | Orange | digital inputs and outputs | both |
 | Grey | special modules | raw words |
 
-Each card also gives the Modbus addresses of its channels. The bar above the picture says who sets the outputs at the moment:
-manual mode, Modbus or MQTT.
+Each card also gives the Modbus addresses of its channels. The bar above the picture says who sets the outputs at the moment.
 
 The page works on a phone too, and has a light and a dark theme:
 
 <img src="images/web-io-dark.png" alt="Dark theme" width="62%"> <img src="images/web-io-phone.png" alt="On a phone" width="24%">
 
+### Who sets the outputs
+Only one party at a time can write outputs. All others can read. With *Outputs may be set by* you choose:
+
+| Choice | Effect |
+|---|---|
+| Automatic (default) | the first of these that is switched on: Modbus, EtherNet/IP, OPC UA, MQTT |
+| Modbus, EtherNet/IP, OPC UA or MQTT | only this one, even if others are on |
+
+Manual mode comes before all of them. All outputs go off whenever this changes. At STOP nobody can write, if the
+[switch is set up](PANEL.md#runstop-switch) that way.
+
 ### Manual mode
-Manual mode switches real outputs. While it is on, Modbus (exception 6) and MQTT cannot write. All outputs go off when
+Manual mode switches real outputs. While it is on, Modbus (exception 6), EtherNet/IP, OPC UA and MQTT cannot write. All outputs go off when
 you end it, when you leave the page, or 15 seconds after the browser stops answering.
 
 Digital modules report only their size, not their article number, so the page shows a likely one,
@@ -83,6 +98,7 @@ each in the order of the modules. Bit addresses count digital channels only.
 | `0x2000`-`0x2023` | constants, firmware, series, article number, texts |
 | `0x2030`-`0x2033` | module list; the first word is the controller, `8212` or a coupler number you choose |
 | `0x2040` | write `0x55AA` or `0xAA55` to restart the I/O (Debian keeps running) |
+| `0x3000`-`0x3016` | [front panel](PANEL.md#for-programs), an addition of this project |
 
 As on a WAGO coupler, a write to an address from 0 to 255 (bits: 0 to 511) also reaches the outputs, because inputs cannot be written.
 
@@ -121,6 +137,17 @@ the topics and messages.
 
 Runs Mosquitto on the controller: start and stop, start with the controller, users, port 1883 and the encrypted port 8883. The test
 client below it subscribes and publishes on any broker. Details are in [MQTT.md](MQTT.md#broker-on-the-controller).
+
+## EtherNet/IP
+![Assembly instances](images/web-eip-assemblies.png)
+
+The controller as a remote I/O rack for a PLC. The page shows which data each assembly instance contains, and its scanner configures
+itself with one click. [ETHERNETIP.md](ETHERNETIP.md) explains the instances and the settings for a PLC.
+
+## OPC UA
+![OPC UA page](images/web-opcua.png)
+
+The same values and names as MQTT, for SCADA systems and other OPC UA clients. [OPCUA.md](OPCUA.md) describes the nodes and the security settings.
 
 ## Setup
 ![Setup page](images/web-setup.png)

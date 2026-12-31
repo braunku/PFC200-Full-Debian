@@ -28,7 +28,10 @@ examples use `pfc200/plc1`. A module's number is its position in the node, start
 | `modules/<module>/outputs/<channel>/set` | to the controller | set one output |
 | `modules/<module>/set` | to the controller | set outputs of one module |
 | `io/set` | to the controller | set outputs of several modules |
-| `get` | to the controller | ask for `status`, `health`, `modules` or `io` |
+| `panel` | from the controller | [front panel](PANEL.md): RUN/STOP switch and USR LEDs |
+| `panel/run`, `panel/switch`, `panel/leds/<led>` | from the controller | one value each |
+| `panel/run/set`, `panel/leds/<led>/set`, `panel/set` | to the controller | set RUN or STOP, and LEDs |
+| `get` | to the controller | ask for `status`, `health`, `modules`, `io` or `panel` |
 | `reply` | from the controller | answer to every message sent to the controller |
 
 Everything from the controller except `reply` is retained: a new subscriber gets the last state at once. A topic is sent
@@ -78,6 +81,12 @@ topics then still show the last known values**, so check `online` before you tru
 `state` is the worst of all checks: `good`, `warning` or `critical`. The checks are the ones on the Status page. A network
 port without a cable is `null`.
 
+### Front panel: `pfc200/plc1/panel`
+```json
+{"switch": {"position": "stop", "mode": "remote", "run": true, "rst": false}, "leds": {"mode": "remote", "u1": "red-blink", "u2": "off", "u3": "off", "u4": "off", "u5": "off", "u6": "off", "u7": "off"}}
+```
+`position` is where the switch stands, `run` is the state that counts. [PANEL.md](PANEL.md) explains both.
+
 ## Write
 | Topic | Message |
 |---|---|
@@ -86,6 +95,9 @@ port without a cable is `null`.
 | `pfc200/plc1/modules/3/set` | `{"outputs": {"1": true, "2": false}, "id": "a1"}` |
 | `pfc200/plc1/modules/2/set` | `{"raw_outputs": {"1": 16384}}` |
 | `pfc200/plc1/io/set` | `{"modules": {"3": {"outputs": {"1": true}}, "2": {"outputs": {"1": 5.0}}}}` |
+| `pfc200/plc1/panel/leds/u1/set` | `green`, `red-blink`, `off` |
+| `pfc200/plc1/panel/run/set` | `true` or `false` |
+| `pfc200/plc1/panel/set` | `{"run": true, "leds": {"u1": "green", "u2": "off"}}` |
 
 A digital output also takes `1`, `0`, `ON` and `OFF`. Outputs that a message does not name keep their state. If one item
 of a message is wrong, nothing of the message is written.
@@ -103,9 +115,12 @@ ignores retained writes.
 `get` works the same way: send `modules` to `pfc200/plc1/get` and the answer has the list in `data`.
 
 ## Who may write
-1. **Manual mode** on the web page comes first. MQTT and Modbus cannot write meanwhile.
-2. If the **Modbus server** is on (TCP or RTU), only Modbus writes. MQTT is read only; writes are answered with an error.
+1. **Manual mode** on the web page comes first. Nobody else can write meanwhile.
+2. If Modbus, EtherNet/IP or OPC UA is on, that one writes the outputs. MQTT is read only; writes are answered with an error.
 3. Otherwise MQTT writes. This can be switched off on the MQTT page.
+
+You can also [choose MQTT](WEB.md#who-sets-the-outputs) on the page *I/O modules*; then it writes even if the others are on. The front panel
+is separate: it can be written whenever it is in remote mode.
 
 If the connection to the broker is lost, outputs set by MQTT go off after 5 seconds. You can change the time or let the
 outputs keep their state. They also go off when the MQTT service stops.
@@ -158,5 +173,5 @@ and can subscribe and publish.
 
 ## What was tested
 - With hardware: one 750-530 with the broker on the controller; writing, reading, and locking by Modbus.
-- With simulated modules on the controller: `test/mqtt.py`, all module types, wrong messages, lost connection, restart.
+- With simulated modules on the controller: `test/mqtt.py`, all module types, wrong messages, lost connection, restart, front panel.
 - **Not tested:** analog modules on a real bus, and brokers other than Mosquitto.
