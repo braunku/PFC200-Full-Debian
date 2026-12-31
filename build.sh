@@ -1,10 +1,11 @@
 #!/bin/bash
 # One command: kernel, packages, signed apt repository, root filesystem, SD image.
-# Settings (environment): PFC_LOGIN_USER, PFC_SSH_PUBKEY_FILE, PFC_PASSWORD_HASH (crypt format), CPU_PERCENT
+# Settings (environment): PFC_LOGIN_USER, PFC_SSH_PUBKEY_FILE, PFC_PASSWORD_HASH (crypt format), CPU_PERCENT,
+# APT_REPO_URL (where build/work/repo will be served, for kernel updates). They can also be set in local.env (not in git).
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
-set -a; . ./versions.env; set +a
-: "${PFC_LOGIN_USER:=$(id -un)}" "${PFC_SSH_PUBKEY_FILE:=$HOME/.ssh/pfc200.pub}" "${PFC_PASSWORD_HASH:=}" "${CPU_PERCENT:=30}"
+set -a; . ./versions.env; [ ! -r local.env ] || . ./local.env; set +a
+: "${PFC_LOGIN_USER:=$(id -un)}" "${PFC_SSH_PUBKEY_FILE:=$HOME/.ssh/pfc200.pub}" "${PFC_PASSWORD_HASH:=}" "${CPU_PERCENT:=30}" "${APT_REPO_URL:=}"
 PFC_SSH_PUBKEY=
 if [ -r "$PFC_SSH_PUBKEY_FILE" ]; then
   PFC_SSH_PUBKEY=$(cat "$PFC_SSH_PUBKEY_FILE")
@@ -12,7 +13,7 @@ if [ -r "$PFC_SSH_PUBKEY_FILE" ]; then
 fi
 [ -n "$PFC_SSH_PUBKEY$PFC_PASSWORD_HASH" ] || { echo "No login: set PFC_SSH_PUBKEY_FILE or PFC_PASSWORD_HASH." >&2; exit 1; }
 [ "$PFC_LOGIN_USER" != root ] || { echo "PFC_LOGIN_USER must not be root." >&2; exit 1; }
-export PFC_LOGIN_USER PFC_SSH_PUBKEY PFC_PASSWORD_HASH
+export PFC_LOGIN_USER PFC_SSH_PUBKEY PFC_PASSWORD_HASH APT_REPO_URL
 mkdir -p build/work out keys; chmod 700 keys
 T=pfc200-build
 docker build -q -t $T --build-arg BASE_IMAGE --build-arg SNAPSHOT_DEBIAN --build-arg SNAPSHOT_SECURITY \
@@ -24,6 +25,6 @@ me=(-u "$(id -u):$(id -g)" -e HOME=/tmp)
 step() { echo "=== $1 ($(date +%T))"; }
 step kernel;     run "${me[@]}" $T /src/scripts/build-kernel.sh
 step packages;   run "${me[@]}" -v "$PWD/keys:/keys" $T /src/scripts/build-repo.sh
-step rootfs;     run --privileged -e PFC_LOGIN_USER -e PFC_SSH_PUBKEY -e PFC_PASSWORD_HASH $T /src/scripts/build-rootfs.sh
+step rootfs;     run --privileged -e PFC_LOGIN_USER -e PFC_SSH_PUBKEY -e PFC_PASSWORD_HASH -e APT_REPO_URL $T /src/scripts/build-rootfs.sh
 step image;      run "${me[@]}" -v "$PWD/out:/out" $T /src/image/build-image.sh
 step done

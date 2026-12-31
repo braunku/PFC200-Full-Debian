@@ -23,7 +23,8 @@ Components: main
 Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 E
 install -Dm644 /work/repo/pfc200.gpg "$R/etc/apt/keyrings/pfc200.gpg"
-printf 'Types: deb\nURIs: %s\nSuites: trixie\nComponents: main\nSigned-By: /etc/apt/keyrings/pfc200.gpg\n' "$APT_REPO_URL" > "$R/etc/apt/sources.list.d/pfc200.sources"
+[ -z "${APT_REPO_URL:-}" ] ||
+  printf 'Types: deb\nURIs: %s\nSuites: trixie\nComponents: main\nSigned-By: /etc/apt/keyrings/pfc200.gpg\n' "$APT_REPO_URL" > "$R/etc/apt/sources.list.d/pfc200.sources"
 ln -sf ../run/systemd/resolve/stub-resolv.conf "$R/etc/resolv.conf"
 chroot "$R" useradd -m -s /bin/bash -G sudo,adm,dialout,i2c "$PFC_LOGIN_USER"
 echo "$PFC_LOGIN_USER ALL=(ALL) NOPASSWD: ALL" > "$R/etc/sudoers.d/pfc200"; chmod 440 "$R/etc/sudoers.d/pfc200"
@@ -38,7 +39,7 @@ else
   printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' > "$R/etc/ssh/sshd_config.d/pfc200-keyonly.conf"
 fi
 chroot "$R" passwd -l root >/dev/null
-chroot "$R" systemctl enable systemd-networkd systemd-resolved systemd-timesyncd ssh pfc200-firstboot pfc200-mac pfc200-serial pfc200-led-ready 2>/dev/null
+chroot "$R" systemctl enable systemd-networkd systemd-resolved systemd-timesyncd ssh pfc200-firstboot pfc200-mac pfc200-serial pfc200-led-ready pfc200-kbus 2>/dev/null
 # made on first boot
 rm -f "$R"/etc/ssh/ssh_host_*; : > "$R/etc/machine-id"; rm -f "$R/var/lib/systemd/random-seed"
 chroot "$R" /usr/sbin/pfc200-update-boot
