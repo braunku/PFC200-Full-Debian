@@ -140,13 +140,13 @@ function pStatus(el, head) {
   const tb = h("button", { class: "small", onclick: () => { asTable = !asTable; tb.textContent = asTable ? "Show graph" : "Show table"; fill(chart, trend(rows, asTable)); } }, "Show table");
   const front = panelBox(), frontP = panel(null, h("div", { class: "row mid" }, h("h2", { style: "margin:0" }, "Front panel"), h("span", { class: "grow" }), h("a", { href: "#panel" }, "Settings")), front.el); frontP.hidden = true;
   el.append(tiles, frontP, h("section", { class: "panel" }, h("div", { class: "row mid" }, h("h2", { style: "margin:0" }, "Utilisation"), h("span", { class: "grow" }), seg, tb), chart), h("div", { class: "cols" }, panel("Health", checks), panel("Open ports", ports), panel("Controller", info)));
-  const tile = (k, v, s, c, ...more) => h("div", { class: "tile" }, h("div", { class: "k" }, k), h("div", { class: "v " + (c || "") }, v), h("div", { class: "s" }, s), ...more);
+  const tile = (k, v, s, c, ...more) => h("div", { class: "tile" }, h("div", { class: "k" }, k), h("div", { class: "v " + (c || "") }, v), h("div", { class: "s" }, ...[s].flat()), ...more);
   const other = k => h("div", { class: "more" }, h("div", { class: "k" }, k.name, h("b", null, (k.used / k.total * 100).toFixed(0) + " %")), fillBar(k.used, k.total), h("div", { class: "s" }, `${size(k.used)} of ${size(k.total)}`));
   every(5000, async () => {
     const d = await api("status"); S.bootName = d.boot.name; await load(); draw(); frontP.hidden = !d.panel; front.draw(d.panel);
     const worst = ["critical", "warning"].find(x => d.health.some(i => i.state === x)) || "good", open = d.ports.filter(p => !p.local);
     fill(tiles, tile("Overall health", WORD[worst], worst === "good" ? "all checks passed" : d.health.filter(i => i.state !== "good").map(i => i.name).join(", "), worst), tile("Open ports", String(open.length), "reachable from the network"),
-      tile("Processor", d.now[0].toFixed(0) + " %", "load " + d.load[0].toFixed(2)), tile("Memory", d.now[1].toFixed(0) + " %", `${size(d.memory.used)} of ${size(d.memory.total)}`), tile(d.boot.name, d.now[2].toFixed(0) + " %", `${size(d.disk.used)} of ${size(d.disk.total)}`, "", d.disks.map(other)), tile("Running for", span(d.uptime), new Date(d.time * 1000).toLocaleString()));
+      tile("Processor", d.now[0].toFixed(0) + " %", "load " + d.load[0].toFixed(2)), tile("Memory", d.now[1].toFixed(0) + " %", `${size(d.memory.used)} of ${size(d.memory.total)}`), tile(d.boot.name, d.now[2].toFixed(0) + " %", [d.disks.length > 0 && fillBar(d.disk.used, d.disk.total), `${size(d.disk.used)} of ${size(d.disk.total)}`].filter(Boolean), "", d.disks.map(other)), tile("Running for", span(d.uptime), new Date(d.time * 1000).toLocaleString()));
     fill(checks, tableEl(["Check", "State", "Details"], d.health.map(i => [i.name, badge(i.state), i.text])));
     fill(ports, tableEl(["Port", "Program", "Reachable from"], d.ports.map(p => [`${p.port}/${p.proto}`, p.program, p.local ? h("span", { class: "muted" }, "this controller only") : "network"])));
     fill(info, h("dl", { class: "dl" }, [["Model", d.model], ["System", d.os], ["Kernel", d.kernel], ["Started from", `${d.boot.name} (${d.boot.device})`], ...d.links.map(l => ["Port " + l.name, l.up ? `${l.addresses.join(", ") || "no address"}, ${l.speed} Mbit/s` : "no cable"]), ["MAC address", d.links.map(l => l.mac).join(", ")]].flatMap(([a, b]) => [h("dt", null, a), h("dd", null, b)])));
@@ -399,7 +399,7 @@ function pLogs(el) {
     const all = f.priority === "7" && !f.unit && !f.since && !f.search, text = e => e.selectedOptions[0].textContent;
     const what = [f.priority !== "7" && text(pr), f.unit && "service " + text(unit), f.since && text(since).toLowerCase(), f.search && `containing “${f.search}”`].filter(Boolean).join(", ");
     if (!await ask("Delete log entries", (all ? `This deletes the whole log, ${n} entries.` : `This deletes ${n} entries: ${what}. All other entries stay.`) + " Entries that match but are not in the list, because it is limited, are deleted too. This cannot be undone.", `Delete ${n} entries`, true)) return;
-    const r = await api("logs/clear", f); if (m !== page) return; toast(`${r.deleted} entries deleted`); await load(); conf(await api("logs/settings"));
+    toast("Deleting. With a large log this takes some minutes."); const r = await api("logs/clear", f); if (m !== page) return; toast(`${r.deleted} entries deleted`); await load(); conf(await api("logs/settings"));
   });
   let sd, sbuilt = false; const sdraw = () => {
     const s = sd.state, c = sd.config, send = (q, ok) => go(async () => { const x = await api("logs/syslog", q); if (m !== page) return; sd = x; sbuilt = false; sdraw(); }, ok);

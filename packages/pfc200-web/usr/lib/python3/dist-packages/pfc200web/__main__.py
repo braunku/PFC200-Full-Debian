@@ -337,7 +337,7 @@ class Server:
     async def post_logclear(self, r):
         q = {k: str(v) for k, v in (await r.json()).items()}; system.log_filter(q)
         if self.clearing.locked(): raise ValueError('entries are being deleted already')
-        async with self.clearing: n = await asyncio.shield(asyncio.to_thread(journal.clear, q))
+        async with self.clearing: n = int(await asyncio.to_thread(system.run, sys.executable, '-I', '-m', 'pfc200web.journal', json.dumps(q), timeout=3600))
         print(f'{n} log entries deleted from the web page by {r.remote}', flush=True); return web.json_response({'deleted': n})
 
     # --- syslog server

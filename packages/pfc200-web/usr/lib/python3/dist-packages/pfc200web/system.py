@@ -166,15 +166,19 @@ PURPOSE = {'boot': 'Bootloader (never changed)', 'log_backup': 'WAGO log backup'
            'rootfs.2': 'WAGO system 2', 'home1': 'WAGO data 1', 'home2': 'WAGO data 2', 'pfc200-root': 'Debian', 'debian-root': 'Debian', 'PFC200': 'Settings for the first start (pfc200.conf)'}
 
 def usage(dev, mounts):
-    """(used, free) of a partition. One that is not mounted stays so: only its ext4 superblock is read."""
+    """(used, free) of a partition. One that is not mounted stays so: only the ext4 superblock and group table are read."""
     m = [x for x in mounts or [] if x and x[0] == '/']
     if m: s = os.statvfs(m[0]); return (s.f_blocks - s.f_bfree) * s.f_frsize, s.f_bavail * s.f_frsize
     try:
-        with open('/dev/' + dev, 'rb') as f: f.seek(1024); b = f.read(1024)
-    except OSError: return None
-    if len(b) < 1024 or b[56:58] != b'\x53\xef': return None
-    u = lambda o: struct.unpack_from('<I', b, o)[0]; big = u(0x60) & 0x80        # the 64bit feature has more digits
-    total, free = u(4) | (u(0x150) << 32 if big else 0), u(12) | (u(0x158) << 32 if big else 0); size = 1024 << u(24)
+        with open(dev if dev[0] == '/' else '/dev/' + dev, 'rb') as f:
+            f.seek(1024); b = f.read(1024)
+            if len(b) < 1024 or b[56:58] != b'\x53\xef': return None
+            u = lambda o: struct.unpack_from('<I', b, o)[0]; big = u(0x60) & 0x80        # the 64bit feature has more digits
+            total = u(4) | (u(0x150) << 32 if big else 0); size = 1024 << u(24); one = struct.unpack_from('<H', b, 0xFE)[0] if big else 32
+            groups = -(-(total - u(20)) // u(32)); f.seek((u(20) + 1) * size); t = f.read(groups * one)
+        # the total in the superblock is only written when a partition is unmounted, the groups are up to date sooner
+        free = sum(struct.unpack_from('<H', t, i * one + 12)[0] | (struct.unpack_from('<H', t, i * one + 0x2C)[0] << 16 if one >= 64 else 0) for i in range(groups))
+    except (OSError, struct.error, ZeroDivisionError): return None
     return ((total - free) * size, free * size) if free <= total else None
 
 def storage():

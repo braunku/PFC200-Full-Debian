@@ -11,23 +11,24 @@ def check(what, ok, info=''):
     global bad; bad += not ok; print('ok  ' if ok else 'FAIL', what, '' if ok else info, flush=True)
 
 T0 = int(time.time()) - 3 * 86400
-def make(name, first, n):
+def make(first, n, early=0):
     b = b''
     for i in range(first, first + n):
-        us = (T0 + i * 60) * 1000000; m = f'entry {i} ' + ('needle (x)' if i % 10 == 0 else 'hay')
+        us = (T0 + i * 60 - early) * 1000000; m = f'entry {i} ' + ('needle (x)' if i % 10 == 0 else 'hay')
         f = {'__REALTIME_TIMESTAMP': us, '__MONOTONIC_TIMESTAMP': i * 1000000, '_BOOT_ID': '0123456789abcdef0123456789abcdef', 'PRIORITY': i % 8, '_SYSTEMD_UNIT': f'unit{i % 3}.service', 'SYSLOG_IDENTIFIER': f'prog{i % 3}', '_PID': 100 + i, '_HOSTNAME': 'plc'}
         b += b''.join(f'{k}={v}\n'.encode() for k, v in f.items())
         m = (m + '\nsecond line\0\xff').encode() if i % 7 == 0 else m.encode()
         b += (b'MESSAGE\n' + len(m).to_bytes(8, 'little') + m + b'\n' if b'\n' in m else b'MESSAGE=' + m + b'\n') + b'\n'
     p = f'{J}/system@{"ab" * 16}-{first:016x}-{first:016x}.journal'; subprocess.run([journal.IMPORT, '-o', p, '-'], input=b, check=True, capture_output=True); os.chmod(p, 0o640); return p
-def snapshot(*a): return [{k: v for k, v in json.loads(l).items() if k not in ('__CURSOR', '__SEQNUM', '__SEQNUM_ID')} for l in subprocess.run(['journalctl', '-D', J, '-q', '-a', '-o', 'json', '--no-pager', *a], capture_output=True, text=True).stdout.splitlines()]
+def snapshot(*a): return [json.loads(l) for l in subprocess.run(['journalctl', '-D', J, '-q', '-a', '-o', 'json', '--no-pager', *a], capture_output=True, text=True).stdout.splitlines()]
 def num(e): m = e['MESSAGE']; return int((m if isinstance(m, str) else bytes(m).decode(errors='replace')).split()[1])
 
-files = [make('a', 0, 500), make('b', 500, 500), make('c', 1000, 500)]; old = snapshot(); check('1500 entries', len(old) == 1500, len(old))
+files = [make(0, 500), make(500, 500), make(1000, 500)]; old = snapshot(); check('1500 entries', len(old) == 1500, len(old))
 def deletes(what, q, gone):
     global old
     n = journal.count(q); want = [e for e in old if not gone(num(e), e)]; k = journal.clear(q); new = snapshot()
     check(f'{what}: {k} deleted, the others are unchanged', n == k == len(old) - len(want) and k > 0 and new == want, (n, k, len(old), len(want), len(new))); old = new
+files.append(make(2000, 200, 86400)); old = snapshot(); print('    a file whose times overlap:', len(old), 'entries')
 i1 = os.stat(files[0]).st_ino; deletes('search', {'search': 'needle (x)', 'since': ''}, lambda i, e: i % 10 == 0); s = os.stat(files[0]); check('mode is kept, file is new', s.st_mode & 0o777 == 0o640 and s.st_ino != i1)
 deletes('service', {'unit': 'unit1.service'}, lambda i, e: i % 3 == 1); deletes('level', {'priority': '3'}, lambda i, e: i % 8 <= 3)
 deletes('all filters together', {'priority': '5', 'unit': 'unit2.service', 'search': 'ENTRY 1'}, lambda i, e: i % 8 <= 5 and i % 3 == 2 and str(i)[0] == '1')
