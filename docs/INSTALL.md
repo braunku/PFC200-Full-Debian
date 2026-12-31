@@ -133,6 +133,8 @@ b.clear()
 b.hold(0.5)             # all off
 ```
 
+The [KBUS programming guide](KBUS.md) describes all ways to use the modules from your own program.
+
 Only a 750-530 has been tested. What outputs do when a program stops or crashes has **not** been tested, so do not
 control real equipment with this.
 

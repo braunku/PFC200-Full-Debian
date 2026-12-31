@@ -207,6 +207,5 @@ has no usable USB port.
 | Protocol library `libpackbus` | **No** | Binary only. Its build rule points to WAGO's internal source directory |
 | Device layer `libdal` | **No** | Binary only |
 
-So `/dev/kbus0` can probably be made to work on a standard kernel, but **the I/O modules cannot be used
-without WAGO's binaries or reverse-engineering the protocol**. Whether timing holds up without RT is
-unknown and needs hardware tests.
+This was the state before the project had its own KBUS code. **It has been solved since:** the driver was ported (kernel patch 9) and
+`kbus.py` replaces the two libraries. Only the co-processor's program still comes from WAGO. See [KBUS.md](KBUS.md).

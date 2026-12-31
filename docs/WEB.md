@@ -25,9 +25,32 @@ The history of the graphs is kept in memory and starts again after a restart.
 A changed network setting is a trial for two minutes. If you do not confirm it, the controller goes back to the old
 one, so a wrong address cannot lock you out.
 
-## Manual mode
+## Status
+![Status page](images/web-status.png)
+
+## I/O modules
 ![I/O modules page in manual mode](images/web-io.png)
 
+The picture shows the controller and all modules in their order, with live LEDs. Click a module to jump to its card; the slider
+changes the size. Each module has a card in the colour of its type:
+
+| Colour | Type | The card shows |
+|---|---|---|
+| Yellow | digital input | state of each channel |
+| Red | digital output | state of each channel, buttons in manual mode |
+| Green | analog input | raw value, real value, broken wire or short circuit if the module reports it |
+| Blue | analog output | raw value, real value, slider and number field in manual mode |
+| Orange | digital inputs and outputs | both |
+| Grey | special modules | raw words |
+
+Each card also gives the Modbus addresses of its channels. The bar above the picture says who sets the outputs at the moment:
+manual mode, Modbus or MQTT.
+
+The page works on a phone too, and has a light and a dark theme:
+
+<img src="images/web-io-dark.png" alt="Dark theme" width="62%"> <img src="images/web-io-phone.png" alt="On a phone" width="24%">
+
+### Manual mode
 Manual mode switches real outputs. While it is on, Modbus (exception 6) and MQTT cannot write. All outputs go off when
 you end it, when you leave the page, or 15 seconds after the browser stops answering.
 
@@ -80,6 +103,27 @@ The map follows the manual of the 750-341. The manual of the 750-352/362 could n
 - Without hardware: `test/io-service.py` checks the Modbus server, TCP and RTU, with simulated modules. The position of every process data
   bit was compared with WAGO's own library for several hundred made-up module combinations.
 - **Not tested:** input, analog and special modules on a real bus, and Modbus RTU with a real device. Compare the first values you read with a meter.
+
+## Modbus client
+![Modbus client page](images/web-client.png)
+
+Reads and writes registers and bits of any Modbus device, by TCP or on the serial port, and shows the raw frames. The serial part
+is greyed out on a controller without a serial port, and refused while the Modbus RTU server uses the port.
+
+## MQTT
+![MQTT page](images/web-mqtt.png)
+
+Publishes every channel, the module list and the health of the controller as JSON, and accepts writes. [MQTT.md](MQTT.md) describes
+the topics and messages.
+
+## MQTT broker and test client
+![MQTT broker page](images/web-broker.png)
+
+Runs Mosquitto on the controller: start and stop, start with the controller, users, port 1883 and the encrypted port 8883. The test
+client below it subscribes and publishes on any broker. Details are in [MQTT.md](MQTT.md#broker-on-the-controller).
+
+## Setup
+![Setup page](images/web-setup.png)
 
 ## Copy to the internal flash
 The controller can then start without an SD card. The page leads through three steps: download a backup of the internal

@@ -21,6 +21,7 @@ Debian 13 armhf for the WAGO PFC200 G2 750-8212. Only this model; never mix in f
 
 ## Services on the controller
 - `pfc200-iod` (package `pfc200-kbus`) is the only program that uses `/dev/kbus0`. Others go through its socket `/run/pfc200-iod.sock`.
+  docs/KBUS.md is the programming guide for the bus and must match the code. `status()` blocks the bus for 59 ms.
   `kbus_map.py` turns bus frames into the process image; it was compared with WAGO's library, see docs/WEB.md.
 - `pfc200-web` runs as root on port 80. No default password. Text from the system goes into the page with `textContent`, never as HTML.
 - `pfc200-mqtt` (`pfc200web/mqtt.py`) connects the I/O service to a broker; docs/MQTT.md is the API and must match. Only one writer at a
