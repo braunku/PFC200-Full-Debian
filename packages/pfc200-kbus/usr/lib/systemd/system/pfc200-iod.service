@@ -1,5 +1,5 @@
 [Unit]
-Description=I/O modules: process image, manual mode, Modbus TCP server
+Description=I/O modules: process image, manual mode, Modbus server
 Requires=pfc200-kbus.service
 After=pfc200-kbus.service network.target
 ConditionPathExists=/var/lib/pfc200-kbus/XE164L1.bin
