@@ -334,15 +334,16 @@ class Layer:
         with contextlib.suppress(FileNotFoundError): os.unlink(SOCKET)
         server = await asyncio.start_unix_server(self.client, SOCKET, limit=1 << 21); os.umask(old); print(f'running: {len(self.devices)} devices, {len(self.data)} global variables, {len(self.maps)} mappings', flush=True)
         async def cycles():
-            while True:
+            while not done.is_set():
                 t = time.monotonic()
                 try:
                     async with self.reloading: await self.cycle()
                     if self.broker: self.broker.poll()
                 except Exception as e: print(f'cycle: {type(e).__name__}: {e}', flush=True)
-                used = time.monotonic() - t; self.cycle_ms = self.cycle_ms * 0.9 + used * 100; await asyncio.sleep(max(0.02, self.c['cycle_ms'] / 1000 - used))
-        t = asyncio.create_task(cycles()); await done.wait(); t.cancel()
-        with contextlib.suppress(asyncio.CancelledError): await t
+                used = time.monotonic() - t; self.cycle_ms = self.cycle_ms * 0.9 + used * 100
+                with contextlib.suppress(asyncio.TimeoutError): await asyncio.wait_for(done.wait(), max(0.02, self.c['cycle_ms'] / 1000 - used))
+        t = asyncio.create_task(cycles()); await done.wait()
+        await asyncio.wait([t], timeout=5)          # not cancelled: a request still running in its thread would renew the lease after we gave it up
         with contextlib.suppress(OSError): self.node.iod(op='status', source='data', lease=0)             # outputs that we set go off
         await asyncio.gather(*(d.close() for d in self.devices.values()))
         if self.broker: await asyncio.to_thread(self.broker.close)

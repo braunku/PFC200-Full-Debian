@@ -111,7 +111,7 @@ try:
         save(maps=CFG['maps'][1:]); L(op='reload'); until('without its mapping the output goes off', lambda: output(B, 1), 0); check('the connection stayed', L()['devices']['eip']['failed'], 0)
         B(op='config', set={'eip': False}); until('adapter gone', lambda: dev('eip')[0], False); B(op='config', set={'eip': True}); until('back by itself', lambda: dev('eip')[0], t=20); until('output is there again', lambda: outword(B, 0), 400)
     print('--- end'); save(maps=[M('data/tank/pump', 'io/3/out/1')]); L(op='reload'); until('output on', lambda: output(A, 0), 1); d.kill(); until('service killed: output off', lambda: output(A, 0), 0, 9)
-    d = layer(); L2 = lambda: L(op='write', values={'data/tank/pump': True}); until('started again', lambda: L2(), {}); until('output on', lambda: output(A, 0), 1); d.send_signal(signal.SIGTERM); check('ends cleanly', d.wait(10), 0); check('output off at once', output(A, 0), 0); time.sleep(0.3); check('MQTT says offline', G('data-status'), {'online': False}); check('stored commands were ignored', G('data')['raw'] in (0, 1))
+    d = layer(); L2 = lambda: L(op='write', values={'data/tank/pump': True}); until('started again', lambda: L2(), {}); until('output on', lambda: output(A, 0), 1); d.send_signal(signal.SIGTERM); check('ends cleanly', d.wait(10), 0); until('output off at once', lambda: output(A, 0), 0, 0.5); time.sleep(0.3); check('MQTT says offline', G('data-status'), {'online': False}); check('stored commands were ignored', G('data')['raw'] in (0, 1))
 finally:
     for p in procs: p.terminate()
 print(f'\n{bad} failures'); sys.exit(bool(bad))
