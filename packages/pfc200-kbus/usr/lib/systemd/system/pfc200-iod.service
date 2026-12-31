@@ -1,10 +1,10 @@
 [Unit]
-Description=I/O modules: process image, manual mode, Modbus server
-Requires=pfc200-kbus.service
+Description=I/O modules and front panel: process image, Modbus, EtherNet/IP
+Wants=pfc200-kbus.service
 After=pfc200-kbus.service network.target
-ConditionPathExists=/var/lib/pfc200-kbus/XE164L1.bin
 
 [Service]
+Type=notify
 ExecStart=/usr/sbin/pfc200-iod
 Restart=always
 RestartSec=2

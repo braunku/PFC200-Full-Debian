@@ -1,20 +1,23 @@
 #!/usr/bin/python3 -I
-"""pfc200-iod: owns the I/O module bus, keeps it cycling, and shares the process image.
+"""pfc200-iod: owns the I/O module bus and the front panel, keeps the bus cycling, and shares the process image.
 
 Clients: a JSON socket for local programs (/run/pfc200-iod.sock) and, when switched on, a Modbus TCP
-and/or RTU server that looks like a WAGO 750 coupler. Only one party writes outputs: manual mode first,
-then Modbus when it is on, otherwise MQTT. --simulate FILE runs without hardware."""
-import asyncio, fcntl, glob, json, os, signal, struct, subprocess, sys, termios, threading, time
-import kbus, kbus_map
+and/or RTU server that looks like a WAGO 750 coupler, and an EtherNet/IP adapter. Only one party writes
+outputs: manual mode first, then the one chosen in the setting "writer". --simulate FILE runs without hardware."""
+import asyncio, fcntl, glob, json, os, signal, socket, struct, subprocess, sys, termios, threading, time
+import eip, kbus, kbus_map, pfc200panel
 
-VERSION = (1, 3)
+VERSION = (1, 4)
 SOCKET = os.environ.get('PFC200_IOD_SOCKET', '/run/pfc200-iod.sock')
 CONFIG = os.environ.get('PFC200_IOD_CONFIG', '/etc/pfc200/io.json')
 SERIAL = os.environ.get('PFC200_SERIAL', '/dev/ttyS1')
 BAUDS = (1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200)
 DEFAULTS = {'modbus': False, 'port': 502, 'rtu': False, 'unit': 1, 'baud': 9600, 'parity': 'E', 'stop': 1, 'cycle_ms': 10, 'item': 8212, 'max_clients': 10,
+            'eip': False, 'eip_hold': False, 'opcua': False, 'writer': 'auto', 'switch': 'remote', 'gate': [], 'leds': 'local',
             'watchdog': {'time': 0, 'mask': 0, 'mask2': 0, 'close': 0}}
 MANUAL_TIMEOUT = 15
+WRITERS = ('auto', 'modbus', 'eip', 'opcua', 'mqtt')
+LOADED = '/var/lib/pfc200-kbus/XE164L1.bin'
 
 
 class SimBus(kbus.Image):
@@ -47,6 +50,8 @@ class Bus(threading.Thread):
     def run(self):
         delay = 1
         while not self.stop:
+            if not self.simulate and not os.path.exists(LOADED):       # the front panel works without modules
+                self.error = 'the co-processor files are missing'; time.sleep(2); continue
             try:
                 bus = SimBus(self.simulate) if self.simulate else kbus.KBus()
             except (OSError, kbus_map.Unsupported) as e:
@@ -128,7 +133,7 @@ class Coupler:
         if self.state != 1 or time.monotonic() < self.deadline: return False
         self.state, self.least = 2, 0
         with self.bus.lock:
-            if self.bus.bus and not self.d.manual: self.bus.bus.clear()
+            if self.bus.bus and self.d.writer() == 'modbus': self.bus.bus.clear()
         print('modbus: watchdog expired, outputs off', flush=True); return True
 
     # --- registers
@@ -173,6 +178,10 @@ class Coupler:
                 if not b: return 0
                 return (b.out_first, b.in_first, b.out_bits - b.out_first, b.in_bits - b.in_first)[a - 0x1022]
         if a == 0x1028: return 2 if any(os.path.getsize(f) for f in glob.glob('/run/systemd/netif/leases/*')) else 4
+        if 0x3000 <= a <= 0x3016:       # front panel, not part of the coupler's map
+            p = self.d.panel
+            if a >= 0x3010: return p.values[pfc200panel.NAMES[a - 0x3010]]
+            return {0x3000: pfc200panel.POSITIONS.index(p.position), 0x3001: int(p.run), 0x3002: int(self.config['switch'] == 'remote'), 0x3003: int(p.rst), 0x3004: int(self.config['leds'] == 'remote')}.get(a)
         return {0x1000: self.time, 0x1001: self.mask, 0x1002: self.mask2, 0x1003: self.trigger, 0x1004: self.least,
                 0x1005: self.stop_step, 0x1006: self.state, 0x1007: 0, 0x1008: 0, 0x1009: self.close, 0x100a: 0, 0x100b: 0,
                 0x1020: self.bus.code[0], 0x1021: self.bus.code[1], 0x102a: len(self.d.clients), 0x1030: self.idle,
@@ -188,14 +197,14 @@ class Coupler:
                     b = self.bus.bus
                     if not b: raise Fault(4)
                     if addr + n > base + size or (first + n) * 2 > len(b.outputs): raise Fault(2)
-                    if self.d.manual: raise Fault(6)
+                    if self.d.why_not('modbus'): raise Fault(6)
                     for i, v in enumerate(values): b.set_word(first + i, v)
                 return
         for i in range(n):          # check everything before changing anything
             if addr + i not in self.WRITABLE: raise Fault(2)
         for i, v in enumerate(values): self.set(addr + i, v)
 
-    WRITABLE = {*range(0x1000, 0x1004), 0x1005, *range(0x1007, 0x100c), 0x1029, 0x1030, 0x2040}
+    WRITABLE = {*range(0x1000, 0x1004), 0x1005, *range(0x1007, 0x100c), 0x1029, 0x1030, 0x2040, 0x3001, *range(0x3010, 0x3017)}
 
     def set(self, a, v):
         if a in (0x1000, 0x1001, 0x1002):
@@ -223,6 +232,10 @@ class Coupler:
         elif a == 0x2040:
             if v not in (0x55aa, 0xaa55): raise Fault(3)
             self.bus.rescan = True; self.state = 0; self.d.loop.call_later(0.1, self.d.drop_clients)
+        elif a >= 0x3000:
+            if a != 0x3001 and v > 7 or a == 0x3001 and v > 1: raise Fault(3)
+            try: self.d.panel.command(bool(v)) if a == 0x3001 else self.d.panel.set_leds({pfc200panel.NAMES[a - 0x3010]: v}, 'remote')
+            except ValueError: raise Fault(6) from None         # local mode
 
     # --- bits
     def bitmap(self, addr, n):
@@ -249,7 +262,7 @@ class Coupler:
             b = self.bus.bus
             if not b: raise Fault(4)
             if not ok or b.out_first + first + len(bits) > b.out_bits: raise Fault(2)
-            if self.d.manual: raise Fault(6)
+            if self.d.why_not('modbus'): raise Fault(6)
             for i, v in enumerate(bits): b.set_bit(first + i, v)
 
     # --- protocol
@@ -381,8 +394,9 @@ class Daemon:
         except (OSError, ValueError) as e: print('settings unreadable, using defaults:', e, flush=True)
         self.manual, self.manual_until, self.clients, self.server, self.server_error = None, 0, {}, None, None
         self.rtu, self.rtu_error = None, None
-        self.mqtt, self.mqtt_until = False, 0       # MQTT has set outputs; they go off when the lease ends
-        self.bus = Bus(self.config, simulate); self.coupler = Coupler(self)
+        self.lease, self.wrote = {}, None       # MQTT and OPC UA: until when they are there, and who has set outputs. These go off when the lease ends
+        self.eip, self.eip_error, self.applied, self.last_writer = None, None, None, None
+        self.bus = Bus(self.config, simulate); self.coupler = Coupler(self); self.panel_lock = asyncio.Lock(); self.jobs = set()
 
     def save(self):
         os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
@@ -408,22 +422,43 @@ class Daemon:
     def drop_clients(self):
         for w in list(self.clients): w.close()
 
-    def modbus_on(self): return self.config['modbus'] or self.config['rtu']
+    def writer(self):
+        """Who sets the outputs now. Everybody else can only read."""
+        c = self.config
+        if self.manual: return 'manual'
+        if c['writer'] != 'auto': return c['writer']
+        return 'modbus' if c['modbus'] or c['rtu'] else 'eip' if c['eip'] else 'opcua' if c['opcua'] else 'mqtt'
+    WHO = {'manual': 'manual mode is on', 'modbus': 'the Modbus server sets the outputs', 'eip': 'EtherNet/IP sets the outputs', 'opcua': 'OPC UA sets the outputs', 'mqtt': 'MQTT sets the outputs'}
+    def why_not(self, who):
+        """Reason why this party cannot write outputs now, or None"""
+        if self.panel.blocked('outputs'): return 'the controller is at STOP'
+        w = self.writer(); return None if w == who else self.WHO[w]
 
-    async def apply(self, was_on, tcp=True, rtu=True):
-        """Open and close the Modbus servers as configured; tcp and rtu tell which settings changed."""
-        if was_on != self.modbus_on(): self.clear()         # somebody else writes from now on
-        self.coupler.state = 0
+    async def apply(self):
+        """Open and close the servers as configured and as the switch allows. Only what changed is touched."""
+        c = self.config; on = lambda k: c[k] and not self.panel.blocked(k)
+        want = {'tcp': on('modbus') and (c['port'],), 'rtu': on('rtu') and (c['unit'], c['baud'], c['parity'], c['stop']), 'eip': on('eip') and (1,)}
+        old, self.applied = self.applied or {}, want; tcp, rtu, eth = (k not in old or old[k] != want[k] for k in want)
+        self.handover()
+        if tcp or rtu: self.coupler.state = 0
+        if eth:
+            if self.eip: self.eip.close(); self.eip = None
+            self.eip_error = None
+            if want['eip']:
+                a = eip.Adapter(EipNode(self), int(os.environ.get('PFC200_EIP_PORT', eip.PORT)), int(os.environ.get('PFC200_EIP_IO_PORT', eip.IO_PORT)))
+                try: await a.start(); self.eip = a
+                except OSError as e: self.eip_error = e.strerror or str(e); print('ethernet/ip:', self.eip_error, flush=True)
+            if not self.eip: self.panel.leds.set('ms', 0); self.panel.leds.set('ns', 0)
         if tcp:
             if self.server: self.server.close(); self.drop_clients(); self.server = None
             self.server_error = None
-            if self.config['modbus']:
+            if want['tcp']:
                 try: self.server = await asyncio.start_server(self.modbus, None, self.config['port'])
                 except OSError as e: self.server_error = e.strerror or str(e); print('modbus tcp:', self.server_error, flush=True)
         if rtu:
             if self.rtu: self.rtu.close(); self.rtu = None
             self.rtu_error = None
-            if self.config['rtu']:
+            if want['rtu']:
                 try: self.rtu = Rtu(self)
                 except (OSError, termios.error) as e:
                     self.rtu_error = 'the serial port is in use' if isinstance(e, BlockingIOError) else getattr(e, 'strerror', None) or str(e); print('modbus rtu:', self.rtu_error, flush=True)
@@ -431,22 +466,39 @@ class Daemon:
     def clear(self):
         with self.bus.lock:
             if self.bus.bus: self.bus.bus.clear()
-        self.mqtt = False
+        self.wrote = None
+
+    def handover(self):
+        """Somebody else writes from now on, or nobody: start with all outputs off"""
+        now = self.writer(), self.panel.blocked('outputs')
+        if self.panel.blocked('outputs') and self.manual: print('manual mode off: STOP', flush=True); self.manual = None
+        if now != self.last_writer and self.last_writer: self.clear()
+        self.last_writer = self.writer(), now[1]
+
+    def panel_changed(self):
+        """RUN or STOP, or other settings of the switch"""
+        async def work():
+            async with self.panel_lock: await self.apply(); await asyncio.to_thread(self.panel.units)
+        t = self.loop.create_task(work()); self.jobs.add(t); t.add_done_callback(self.jobs.discard)
 
     async def tick(self):
         while True:
             await asyncio.sleep(0.05)
             if self.coupler.check() and self.coupler.close: self.drop_clients()
-            if self.mqtt and time.monotonic() > self.mqtt_until:
-                print('mqtt: connection lost, outputs off', flush=True)
-                if self.manual: self.mqtt = False
+            self.panel.read()
+            if self.eip:
+                for n, v in zip(('ms', 'ns'), self.eip.led()): self.panel.leds.set(n, v)
+            if self.wrote and time.monotonic() > self.lease.get(self.wrote, 0):
+                print(f'{self.wrote}: connection lost, outputs off', flush=True)
+                if self.manual: self.wrote = None
                 else: self.clear()
             if self.manual and time.monotonic() > self.manual_until: print('manual mode: browser gone, outputs off', flush=True); self.end_manual()
 
     def end_manual(self):
         with self.bus.lock:
             if self.bus.bus: self.bus.bus.clear()
-            self.manual, self.mqtt = None, False
+            self.manual = self.wrote = None
+        self.last_writer = self.writer(), self.panel.blocked('outputs')
 
     # --- local socket: one JSON object per line
     async def local(self, reader, writer):
@@ -461,7 +513,7 @@ class Daemon:
     async def command(self, q):
         op = q['op']
         if op == 'status':
-            if 'lease' in q: self.mqtt_until = float('inf') if q['lease'] is None else time.monotonic() + q['lease']
+            if 'lease' in q: self.lease[q['source']] = float('inf') if q['lease'] is None else time.monotonic() + q['lease']
             return self.status()
         if op == 'rescan': self.bus.rescan = True; return {}
         if op == 'config':
@@ -470,21 +522,29 @@ class Daemon:
                 if k in c:
                     if not isinstance(c[k], int) or not lo <= c[k] <= hi: raise ValueError(f'{k} must be {lo} to {hi}')
                     new[k] = c[k]
-            for k in ('modbus', 'rtu'):
+            for k in ('modbus', 'rtu', 'eip', 'eip_hold', 'opcua'):
                 if k in c: new[k] = bool(c[k])
-            for k, ok in (('baud', BAUDS), ('parity', ('N', 'E', 'O')), ('stop', (1, 2)), ('unit', range(1, 248))):
+            if 'gate' in c: new['gate'] = [g for g in pfc200panel.GATES if g in c['gate']]
+            for k, ok in (('writer', WRITERS), ('switch', ('local', 'remote')), ('leds', ('local', 'remote')), ('baud', BAUDS), ('parity', ('N', 'E', 'O')), ('stop', (1, 2)), ('unit', range(1, 248))):
                 if k in c:
                     if c[k] not in ok: raise ValueError(f'{k}: this value is not possible')
                     new[k] = c[k]
-            was = self.modbus_on(); changed = {k for k in new if new[k] != self.config[k]}; self.config.update(new); self.save()
-            tcp, rtu = bool(changed & {'modbus', 'port'}), bool(changed & {'rtu', 'unit', 'baud', 'parity', 'stop'})
-            if tcp or rtu: await self.apply(was, tcp, rtu)
+            panel = new['switch'] != self.config['switch'] or new['gate'] != self.config['gate']; self.config.update(new); self.save()
+            async with self.panel_lock: await self.apply()
+            if panel: self.panel.mode_changed()
             return self.status()
+        if op == 'panel':           # read, or set: {"run": true, "leds": {"u1": "red"}}
+            if 'leds' in q: self.panel.set_leds(q['leds'], q.get('who', 'remote'))
+            if 'run' in q:
+                if not isinstance(q['run'], bool): raise ValueError('run must be true or false')
+                self.panel.command(q['run'])
+            return self.panel.status()
         if op == 'manual':          # start, or keep alive
             if self.manual and self.manual != q['id']: raise ValueError('manual mode is already used in another browser window')
             if not self.manual:
                 if not q.get('start'): raise ValueError('manual mode has ended')
                 if not self.bus.bus: raise ValueError('the module bus is not running')
+                if self.panel.blocked('outputs'): raise ValueError('the controller is at STOP')
                 print('manual mode on', flush=True)
             self.manual, self.manual_until = q['id'], time.monotonic() + MANUAL_TIMEOUT; return {}
         if op == 'manual_end':
@@ -499,17 +559,18 @@ class Daemon:
                 elif 0 <= v <= 0xffff: self.bus.bus.set_word(int(q['word']), v)
                 else: raise ValueError('value must be 0 to 65535')
             return {}
-        if op == 'mqtt_write':
-            if self.manual: raise ValueError('manual mode is on')
-            if self.modbus_on(): raise ValueError('the Modbus server is on, MQTT can only read')
-            if time.monotonic() > self.mqtt_until: raise ValueError('no MQTT connection')
+        if op == 'source_write':    # MQTT and OPC UA
+            if q['source'] not in ('mqtt', 'opcua'): raise ValueError('unknown source')
+            no = self.why_not(q['source'])
+            if no: raise ValueError(no)
+            if time.monotonic() > self.lease.get(q['source'], 0): raise ValueError('no connection')
             with self.bus.lock:
                 b = self.bus.bus
                 if not b: raise ValueError('the module bus is not running')
                 for i in q['items']:        # check everything before changing anything
                     if 'bit' in i and not 0 <= i['bit'] < b.out_bits - b.out_first or 'word' in i and not 0 <= i['word'] < b.out_first // 16 or not 0 <= int(i['value']) <= 0xffff: raise ValueError('no such output')
                 for i in q['items']: b.set_bit(i['bit'], i['value']) if 'bit' in i else b.set_word(i['word'], int(i['value']))
-                self.mqtt = True
+                self.wrote = q['source']
             return {}
         raise ValueError('unknown operation')
 
@@ -518,7 +579,8 @@ class Daemon:
         r = {'version': '%d.%d' % VERSION, 'simulated': bool(b.simulate), 'running': bool(b.bus), 'error': b.error, 'code': b.code,
              'cycles': b.cycles, 'failures': b.failures, 'scan_time': b.scan_time, 'longest_ms': round(b.longest * 1000, 1),
              'manual': self.manual, 'config': {k: v for k, v in self.config.items() if k != 'watchdog'}, 'modules': [],
-             'writer': 'manual' if self.manual else 'modbus' if self.modbus_on() else 'mqtt',
+             'writer': self.writer(), 'panel': self.panel.status(), 'missing': not b.simulate and not os.path.exists(LOADED),
+             'eip': {'on': bool(self.eip), 'error': self.eip_error, **(self.eip.status() if self.eip else {})},
              'rtu': {'listening': bool(self.rtu), 'error': self.rtu_error, 'requests': self.rtu.requests if self.rtu else 0, 'errors': self.rtu.errors if self.rtu else 0, 'last': self.rtu.last if self.rtu else 0},
              'modbus': {'listening': bool(self.server), 'error': self.server_error, 'requests': c.requests,
                         'clients': list(self.clients.values()), 'watchdog': {'time': c.time, 'state': c.state, 'least': c.least}}}
@@ -533,12 +595,42 @@ class Daemon:
     async def main(self):
         self.loop = asyncio.get_running_loop(); done = asyncio.Event()
         for s in (signal.SIGTERM, signal.SIGINT): self.loop.add_signal_handler(s, done.set)
-        self.bus.start()
+        self.panel = pfc200panel.Panel(self.config, self.panel_changed); self.bus.start()
         if os.path.exists(SOCKET): os.unlink(SOCKET)
         old = os.umask(0o177); await asyncio.start_unix_server(self.local, SOCKET); os.umask(old)
-        await self.apply(self.modbus_on()); ticker = asyncio.create_task(self.tick())
-        await done.wait()
-        self.bus.stop = True; self.bus.join(3); os.unlink(SOCKET)
+        await self.apply(); await asyncio.to_thread(self.panel.units); ticker = asyncio.create_task(self.tick()); notify('READY=1')
+        await done.wait(); ticker.cancel()
+        if self.eip: self.eip.close()
+        self.panel.close(); self.bus.stop = True; self.bus.join(3); os.unlink(SOCKET)
+
+
+class EipNode:
+    """What the EtherNet/IP adapter may do with the process image"""
+    def __init__(self, daemon): self.d = daemon
+    @property
+    def hold(self): return self.d.config['eip_hold']
+    def image(self):
+        with self.d.bus.lock:
+            b = self.d.bus.bus; return b and (bytes(self.d.bus.inputs()), b.in_first, b.in_bits, bytes(b.outputs), b.out_first, b.out_bits)
+    def write(self, first, data, bits):
+        no = self.d.why_not('eip')
+        if no: return no
+        with self.d.bus.lock:
+            b = self.d.bus.bus
+            if not b: return 'the module bus is not running'
+            for i, v in enumerate(data, first):
+                if i < len(b.outputs) and b.outputs[i] != v:
+                    for k in range(8):
+                        if i * 8 + k < bits and (b.outputs[i] ^ v) >> k & 1: b._put(i * 8 + k, v >> k & 1)
+    def clear(self):
+        if self.d.writer() == 'eip': self.d.clear()
+
+
+def notify(text):
+    """Tell systemd that we are ready: services that the switch controls wait for this"""
+    a = os.environ.get('NOTIFY_SOCKET')
+    if a:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s: s.sendto(text.encode(), '\0' + a[1:] if a[0] == '@' else a)
 
 
 if __name__ == '__main__':
