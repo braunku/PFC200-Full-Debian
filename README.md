@@ -39,7 +39,7 @@ limits the load (default 30). Result: `out/pfc200-750-8212-debian13.img` and its
 | `test/on-device.sh` | pass/fail per requirement, run on the controller |
 | `test/io-service.py` | Modbus server and manual mode with simulated modules, run on the PC |
 | `test/mqtt.py` | MQTT with simulated modules, run on the controller |
-| `docs/` | [**install guide**](docs/INSTALL.md), [web pages](docs/WEB.md), [MQTT](docs/MQTT.md), [back to WAGO](docs/RECOVERY.md), [boot chain](docs/BOOT.md), [plan](docs/PLAN.md) |
+| `docs/` | [**install guide**](docs/INSTALL.md), [web pages](docs/WEB.md), [MQTT](docs/MQTT.md), [**KBUS programming guide**](docs/KBUS.md), [back to WAGO](docs/RECOVERY.md), [boot chain](docs/BOOT.md), [plan](docs/PLAN.md) |
 
 `keys/` holds the private key that signs the apt repository. It is not in git. If it is lost, controllers stop
 accepting kernel updates until they get a new public key, so back it up.
@@ -47,7 +47,7 @@ accepting kernel updates until they get a new public key, so back it up.
 ## KBUS (I/O modules)
 The package `pfc200-kbus` starts the I/O module bus at boot. The service `pfc200-iod` then keeps it running and serves the
 [web page and Modbus](docs/WEB.md) or [MQTT](docs/MQTT.md). To use the bus from your own Python program instead (`import kbus`, as root), stop
-that service. `kbus-walk` switches all digital outputs on one after another. The kernel part is `spi-wago-kbus` (patch 9).
+that service. The [KBUS programming guide](docs/KBUS.md) explains this for developers and coding assistants. `kbus-walk` switches all digital outputs on one after another. The kernel part is `spi-wago-kbus` (patch 9).
 
 The bus co-processor needs WAGO's program in its RAM after every reset. It is not in this repository, the
 image or the apt repository. Copy `XE164L1.bin` to `XE164L3.bin` from `/etc/specific` of the stock firmware to
@@ -61,4 +61,5 @@ Kernel patches 1 to 6, 8 and 9 are derived from WAGO's published GPL-2.0 kernel 
 Debian packages keep their own licences. No WAGO binaries are included.
 The terminal in the web page is [xterm.js](https://xtermjs.org) (MIT). The module pictures and the module list come from
 [python-modbus-tester](https://github.com/braunku/python-modbus-tester) (MIT). WAGO and the WAGO logo are trademarks of WAGO;
-the logo is only the default picture of the web page and can be replaced there.
+the logo ([from Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Wago-logo.png)) is only the default picture of the web page
+and can be replaced there.

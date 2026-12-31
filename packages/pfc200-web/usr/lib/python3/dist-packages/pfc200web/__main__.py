@@ -398,7 +398,7 @@ class Server:
     @staticmethod
     def logo(): return next((f'{VAR}/logo.{e}' for e in LOGOS if os.path.exists(f'{VAR}/logo.{e}')), None)
     async def get_logo(self, r):
-        f = self.logo() or f'{STATIC}/wago.svg'
+        f = self.logo() or f'{STATIC}/wago.png'
         # an uploaded SVG is only ever shown as a picture; this keeps it from running scripts if opened directly
         return web.FileResponse(f, headers={'Content-Type': LOGOS[f.rsplit('.', 1)[1]], 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"})
     async def post_logo(self, r):
