@@ -22,9 +22,14 @@ limits the load (default 30). Result: `out/pfc200-750-8212-debian13.img` and its
 `keys/` holds the private key that signs the apt repository. It is not in git. If it is lost, controllers stop
 accepting kernel updates until they get a new public key, so back it up.
 
-## Not working yet
-KBUS (the I/O module bus) has no driver in this kernel yet.
+## KBUS (I/O modules): experimental
+Kernel driver `spi-wago-kbus` (patch 9) gives `/dev/kbus0`. `tools/kbus/` has the user space part:
+`kbus_load.py <folder>` loads the bus co-processor's program into its RAM (needed after each reset),
+`kbus.py` reads the module list and exchanges process data, and `walk.py <laps>` steps through 8 outputs.
+The co-processor program (`XE164L1.bin` to `XE164L3.bin`) is WAGO's, from `/etc/specific` of the stock
+firmware. It is not in this repository, the image or the apt repository. Nothing loads it at boot yet.
+Tested with one 750-530. Bus cycles run without errors; the output LEDs still have to be confirmed by eye.
 
 ## Licences
-Kernel patches 1 to 6 and 8 are derived from WAGO's published GPL-2.0 kernel (`w05.08.01`); all kernel patches are GPL-2.0.
+Kernel patches 1 to 6, 8 and 9 are derived from WAGO's published GPL-2.0 kernel (`w05.08.01`); all kernel patches are GPL-2.0.
 Debian packages keep their own licences. No WAGO binaries are included.
