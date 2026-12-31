@@ -42,7 +42,7 @@ mount -t tmpfs none /tmp/ns; R=/tmp/ns/r; mkdir $R
 debugfs -R "rdump / $R" /tmp/p2 >/dev/null 2>&1
 mount -t proc proc $R/proc; for d in null zero urandom random tty; do : > $R/dev/$d; mount --bind /dev/$d $R/dev/$d; done
 rm -f $R/etc/resolv.conf; cat /etc/resolv.conf > $R/etc/resolv.conf
-mkdir $R/repo; mount --rbind /repo $R/repo; sed -i 's|^URIs:.*|URIs: copy:/repo|' $R/etc/apt/sources.list.d/pfc200.sources
+mkdir $R/repo; mount --rbind /repo $R/repo; printf 'Types: deb\nURIs: copy:/repo\nSuites: trixie\nComponents: main\nSigned-By: /etc/apt/keyrings/pfc200.gpg\n' > $R/etc/apt/sources.list.d/pfc200.sources
 C="chroot $R env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive"
 A="apt-get -o APT::Sandbox::User=root"
 t "Debian 13 armhf" sh -c "[ \"\$($C dpkg --print-architecture)\" = armhf ] && grep -q '^13' $R/etc/debian_version"
