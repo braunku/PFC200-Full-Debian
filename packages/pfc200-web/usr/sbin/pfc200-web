@@ -1,0 +1,3 @@
+#!/usr/bin/python3 -I
+from pfc200web.__main__ import cli
+cli()

@@ -3,7 +3,7 @@
 set -euo pipefail
 cd /src; . ./versions.env
 export SOURCE_DATE_EPOCH=$(date -u -d "${SNAPSHOT_DEBIAN:0:8}" +%s) GNUPGHOME=/keys
-for p in pfc200-boot pfc200-base pfc200-kbus; do dpkg-deb --root-owner-group -b packages/$p /work/debs/; done
+for p in pfc200-boot pfc200-base pfc200-kbus pfc200-web; do dpkg-deb --root-owner-group -b packages/$p /work/debs/; done
 R=/work/repo; mkdir -p $R/pool $R/dists/trixie/main/binary-armhf
 cp -u /work/debs/*.deb $R/pool/
 if ! gpg --batch -K pfc200-apt >/dev/null 2>&1; then

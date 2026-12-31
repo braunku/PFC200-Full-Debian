@@ -1,0 +1,12 @@
+[Unit]
+Description=Web pages for status, I/O modules and settings (port 80)
+After=network.target pfc200-firstboot.service pfc200-iod.service
+
+[Service]
+ExecStart=/usr/sbin/pfc200-web
+Restart=always
+RestartSec=3
+OOMScoreAdjust=-200
+
+[Install]
+WantedBy=multi-user.target

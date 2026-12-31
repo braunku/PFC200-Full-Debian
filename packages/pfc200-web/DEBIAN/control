@@ -1,0 +1,10 @@
+Package: pfc200-web
+Version: 1.0
+Architecture: all
+Maintainer: PFC200 Jailbreak <root@localhost>
+Section: admin
+Priority: optional
+Depends: python3, python3-aiohttp, openssl, iproute2, pfc200-base (>= 1.2), pfc200-boot (>= 1.1), pfc200-kbus (>= 1.1)
+Description: web pages for the WAGO PFC200 G2 (750-8212)
+ Status with trends, I/O modules with manual mode, Modbus TCP server and test client,
+ logs, storage, settings and a shell, on port 80. Not made or endorsed by WAGO.

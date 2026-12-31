@@ -1,0 +1,412 @@
+"""pfc200-web: settings, status and I/O pages of the controller.
+
+  pfc200-web                 run the server (done by the service)
+  pfc200-web --setup-code    show the code for creating the web password
+  pfc200-web --set-password  set the web password here"""
+import asyncio, base64, fcntl, getpass, hashlib, hmac, json, os, pty, re, secrets, signal, ssl, struct, subprocess, sys, tempfile, termios, time
+from aiohttp import web, WSMsgType
+from . import catalog, modbus, system
+
+ETC, VAR, RUN = '/etc/pfc200', '/var/lib/pfc200-web', '/run/pfc200-web'
+AUTH, CONFIG, CODE = f'{ETC}/web-password', f'{ETC}/web.json', f'{RUN}/setup-code'
+PENDING, BACKUP_SUM = f'{VAR}/network-pending', '/var/lib/pfc200/internal-flash.sha256'
+STATIC = os.path.join(os.path.dirname(__file__), 'static')
+IOD = os.environ.get('PFC200_IOD_SOCKET', '/run/pfc200-iod.sock'); PORT = int(os.environ.get('PFC200_WEB_PORT', 80))
+SESSION_HOURS, NETWORK_SECONDS, COPY_PHRASE = 12, 120, 'ERASE HOME1 ON 750-8212'
+LOGOS = {'png': 'image/png', 'jpg': 'image/jpeg', 'webp': 'image/webp', 'svg': 'image/svg+xml'}
+
+
+# --- password: scrypt hash in a root-only file
+def hash_password(p, salt): return hashlib.scrypt(p.encode(), salt=salt, n=1 << 14, r=8, p=1).hex()
+def set_password(p):
+    if len(p) < 10: raise ValueError('the password needs at least 10 characters')
+    if len(p) > 200: raise ValueError('the password is too long')
+    salt = secrets.token_bytes(16); old = os.umask(0o077)
+    try: system.write(AUTH, f'{salt.hex()}:{hash_password(p, salt)}\n')
+    finally: os.umask(old)
+def check_password(p):
+    salt, _, h = system.read(AUTH).partition(':')
+    return bool(h) and len(p) <= 200 and hmac.compare_digest(hash_password(p, bytes.fromhex(salt)), h)
+
+def setup_code():
+    """One-time code for the first visit. Shown at the login prompt of the service port, or chosen in pfc200.conf."""
+    c = system.read(f'{ETC}/web-setup-code') or system.read(CODE)
+    if not c:
+        c = '-'.join(''.join(secrets.choice('ABCDEFGHJKMNPQRSTUVWXYZ23456789') for _ in range(4)) for _ in range(2))
+        system.write(CODE, c + '\n')
+    os.chmod(RUN, 0o700)
+    system.write('/run/issue.d/pfc200-web.issue', f'Web page, address on X1: \\4{{ethX1}}  X2: \\4{{ethX2}}  setup code: {c}\n\n')
+    return c
+def setup_done():
+    for f in (CODE, f'{ETC}/web-setup-code', '/run/issue.d/pfc200-web.issue'):
+        if os.path.exists(f): os.unlink(f)
+
+
+class Server:
+    def __init__(self):
+        self.config = {'name': '', 'https': False}
+        try: self.config.update(json.loads(system.read(CONFIG, '{}')))
+        except ValueError: pass
+        self.sessions, self.failures = {}, {}
+        self.sampler, self.tcp, self.rtu_lock = system.Sampler(), modbus.Tcp(), asyncio.Lock()
+        self.job = {'state': 'idle', 'lines': []}; self.backup = {'state': 'none'}; self.network_timer = None; self.runners = []
+
+    def save(self): system.write(CONFIG, json.dumps(self.config, indent=1))
+
+    # --- access
+    def session(self, r):
+        t = r.cookies.get('pfc200'); s = self.sessions.get(t)
+        if not s or s < time.monotonic(): self.sessions.pop(t, None); return None
+        self.sessions[t] = time.monotonic() + SESSION_HOURS * 3600; return t
+
+    OPEN = {('GET', '/api/session'), ('POST', '/api/setup'), ('POST', '/api/login'), ('GET', '/api/logo'), ('POST', '/api/network/confirm')}
+
+    @web.middleware
+    async def guard(self, r, handler):
+        try:
+            if r.path.startswith('/api/'):
+                origin = r.headers.get('Origin')
+                if (r.method != 'GET' or r.path == '/api/shell') and (not origin or origin.split('://')[-1] != r.host):
+                    raise web.HTTPForbidden(text='wrong origin')
+                r['session'] = self.session(r)
+                if not r['session'] and (r.method, r.path) not in self.OPEN: return web.json_response({'error': 'login'}, status=401)
+            resp = await handler(r)
+        except (ValueError, KeyError, TypeError) as e: resp = web.json_response({'error': str(e) or type(e).__name__}, status=400)
+        except (OSError, asyncio.TimeoutError, subprocess.TimeoutExpired) as e: resp = web.json_response({'error': getattr(e, 'strerror', None) or str(e) or 'timed out'}, status=502)
+        if r.get('ws'): return r['ws']         # already answered, a second answer would garble the connection
+        if not resp.prepared:
+            h = resp.headers
+            h.setdefault('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'")
+            h['X-Content-Type-Options'] = 'nosniff'; h['Referrer-Policy'] = 'no-referrer'
+            h.setdefault('Cache-Control', 'no-store' if r.path.startswith('/api/') else 'no-cache')
+        return resp
+
+    def limit(self, r):
+        n, t = self.failures.get(r.remote, (0, 0))
+        if n >= 5 and time.monotonic() - t < 60: raise web.HTTPTooManyRequests(text='too many attempts, wait a minute')
+        if n >= 5: self.failures.pop(r.remote)
+    def failed(self, r, what):
+        n = self.failures.get(r.remote, (0, 0))[0] + 1; self.failures[r.remote] = (n, time.monotonic())
+        print(f'{what} from {r.remote}', flush=True)
+    def login_ok(self, r):
+        self.failures.pop(r.remote, None); t = secrets.token_urlsafe(32); self.sessions[t] = time.monotonic() + SESSION_HOURS * 3600
+        resp = web.json_response({}); resp.set_cookie('pfc200', t, httponly=True, samesite='Strict', secure=r.secure, path='/'); return resp
+
+    async def get_session(self, r):
+        return web.json_response({'state': 'ok' if r['session'] else 'login' if os.path.exists(AUTH) else 'setup', 'name': self.config['name'],
+                                  'hostname': system.read('/proc/sys/kernel/hostname'), 'secure': r.secure, 'https': self.config['https']})
+    async def post_setup(self, r):
+        self.limit(r); q = await r.json()
+        if os.path.exists(AUTH): raise ValueError('a password is already set')
+        if not hmac.compare_digest(re.sub(r'[\s-]', '', str(q['code'])).upper().encode(), re.sub(r'[\s-]', '', setup_code()).upper().encode()):
+            self.failed(r, 'wrong setup code'); raise ValueError('the setup code is wrong')
+        await asyncio.to_thread(set_password, str(q['password'])); setup_done(); print('web password created', flush=True); return self.login_ok(r)
+    async def post_login(self, r):
+        self.limit(r); q = await r.json(); self.failures[r.remote] = (self.failures.get(r.remote, (0, 0))[0] + 1, time.monotonic())   # counted before the slow check
+        if not await asyncio.to_thread(check_password, str(q['password'])): print(f'wrong web password from {r.remote}', flush=True); raise ValueError('wrong password')
+        return self.login_ok(r)
+    async def post_logout(self, r):
+        self.sessions.pop(r['session'], None); resp = web.json_response({}); resp.del_cookie('pfc200'); return resp
+    async def post_password(self, r):
+        q = await r.json(); self.limit(r)
+        if not await asyncio.to_thread(check_password, str(q['old'])): self.failed(r, 'wrong web password'); raise ValueError('the current password is wrong')
+        await asyncio.to_thread(set_password, str(q['new'])); self.sessions = {r['session']: self.sessions[r['session']]}; return web.json_response({})
+
+    # --- status
+    async def iod(self, **q):
+        try:
+            rd, wr = await asyncio.wait_for(asyncio.open_unix_connection(IOD, limit=1 << 20), 2)
+            wr.write(json.dumps(q).encode() + b'\n'); a = json.loads(await asyncio.wait_for(rd.readline(), 5)); wr.close()
+        except (OSError, ValueError, asyncio.TimeoutError):
+            missing = not all(os.path.exists(f'/var/lib/pfc200-kbus/XE164L{i}.bin') for i in (1, 2, 3))
+            if q['op'] == 'status': return {'offline': 'the co-processor files are missing' if missing else 'the I/O service is not running', 'missing': missing, 'running': False, 'modules': []}
+            raise ValueError('the I/O service is not running') from None
+        if 'error' in a and q['op'] != 'status' and len(a) == 1: raise ValueError(a['error'])
+        return a
+
+    async def get_status(self, r):
+        io = await self.iod(op='status'); boot = await asyncio.to_thread(system.boot_device); now = self.sampler.now
+        d = await asyncio.to_thread(lambda: {**system.info(), 'ports': system.cache(10, system.ports), 'health': system.health(now, io, boot['name'])})
+        s = os.statvfs('/')
+        d.update(now=now, boot=boot, disk={'total': s.f_blocks * s.f_frsize, 'used': (s.f_blocks - s.f_bfree) * s.f_frsize}, serial=modbus.serial_present(),
+                 leds=system.cache(2, system.leds))
+        return web.json_response(d)
+    async def get_history(self, r):
+        return web.json_response(list(self.sampler.coarse if r.query.get('range') == '24h' else self.sampler.fine))
+
+    # --- I/O modules
+    async def get_io(self, r):
+        s = await self.iod(op='status'); s['mine'] = bool(s.get('manual')) and s['manual'] == self.manual_id(r); s['manual'] = bool(s.get('manual'))
+        if s['running']:
+            for i, m in enumerate(s['modules']): m.update(self.describe(i + 1, m, s['image']))
+            s['leds'] = system.cache(2, system.leds); s['links'] = [l['up'] for l in system.cache(5, system.links)]
+        return web.json_response(s)
+    @staticmethod
+    def describe(pos, m, img):
+        """Catalog texts plus live values. The sizes come from the bus, not from the catalog."""
+        c = catalog.decode_module(pos, m['id']); r = {'pos': pos, 'part': c.part if m['id'] & 0x8000 else c.key, 'text': c.description if c.known else 'Not in the module list, raw values only', 'type': c.kind}
+        for side in ('in', 'out'):
+            start, n = m[side]; data = bytes.fromhex(img[side]); first = img[side + '_first']; ch = []
+            if n and m['id'] & 0x8000: ch = [{'at': start - first + i, 'v': data[(start + i) >> 3] >> ((start + i) & 7) & 1} for i in range(n)]
+            elif n:
+                for i in range(n // 16):
+                    w = start // 16 + i; v = data[w * 2] | data[w * 2 + 1] << 8; x = {'at': w, 'v': v}
+                    eng = catalog.raw_to_eng(v, c.scaling) if c.kind == ('AI' if side == 'in' else 'AO') else None
+                    if eng is not None: x['eng'], x['unit'] = eng, c.unit
+                    d = catalog.channel_diag(v, c.diag) if side == 'in' else None
+                    if d: x['diag'] = d['text']
+                    ch.append(x)
+            r[side + 's'] = ch
+        if m['id'] & 0x8000:
+            r['text'] = 'Digital modules report their size, but not their article number'
+            # diagnostic bits travel with the inputs of an output module
+            if r['ins'] and not r['outs']: r['type'] = 'DI'
+            elif r['outs'] and r['ins']: r['type'] = 'DIO'
+        return r
+    def manual_id(self, r): return hashlib.sha256((r['session'] + r.headers.get('X-Tab', '')).encode()).hexdigest()[:24]
+    async def post_io(self, r):
+        q = await r.json() if r.can_read_body else {}; a = r.match_info['action']; me = self.manual_id(r)
+        if a == 'manual': return web.json_response(await self.iod(op='manual', id=me, start=bool(q.get('start'))))
+        if a == 'manual_end': return web.json_response(await self.iod(op='manual_end', id=me))
+        if a == 'write': return web.json_response(await self.iod(op='write', id=me, value=q['value'], **{k: q[k] for k in ('bit', 'word') if k in q}))
+        if a == 'rescan': return web.json_response(await self.iod(op='rescan'))
+        if a == 'config': return web.json_response(await self.iod(op='config', set=q))
+        raise web.HTTPNotFound()
+
+    async def post_client(self, r):
+        q = await r.json(); pdu = modbus.build(q)
+        if q.get('transport') == 'rtu':
+            async with self.rtu_lock: tx, rx, answer, t = await asyncio.to_thread(modbus.rtu, q, pdu)
+        else: tx, rx, answer, t = await self.tcp.request(q, pdu)
+        d = {'tx': tx.hex(' '), 'rx': rx.hex(' '), 'ms': round(t * 1000, 1)}
+        try: d.update(modbus.parse(q, answer) if answer else {'broadcast': True})
+        except ValueError as e: d['error'] = str(e)
+        return web.json_response(d)
+
+    # --- logs
+    async def get_logs(self, r): return web.json_response(await asyncio.to_thread(system.logs, dict(r.query)))
+    async def get_logset(self, r): return web.json_response(await asyncio.to_thread(system.log_settings))
+    async def post_logset(self, r):
+        q = await r.json(); await asyncio.to_thread(system.set_log_settings, int(q['days']), int(q['megabytes'])); return await self.get_logset(r)
+    async def get_logfile(self, r):
+        resp = web.StreamResponse(headers={'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': f'attachment; filename="{system.read("/proc/sys/kernel/hostname")}-log.txt"'})
+        p = await asyncio.create_subprocess_exec('journalctl', '--no-pager', '-o', 'short-iso', stdout=subprocess.PIPE); await resp.prepare(r)
+        try:
+            while b := await p.stdout.read(65536): await resp.write(b)
+        finally:
+            if p.returncode is None: p.kill()
+            await p.wait()
+        return resp
+
+    # --- storage
+    async def get_storage(self, r):
+        d = await asyncio.to_thread(system.storage); on_card = d['boot']['device'] == 'mmcblk0p2'
+        return web.json_response({**d, 'job': self.job, 'backup': self.backup, 'phrase': COPY_PHRASE, 'can_copy': on_card})
+    async def get_folders(self, r): return web.json_response(await asyncio.to_thread(system.cache, 300, system.folders))
+
+    async def get_backup(self, r):
+        """The whole internal flash as one download. Its checksum is kept and later proves that the copy arrived."""
+        if self.backup['state'] == 'running' or self.job['state'] == 'running': raise ValueError('another copy is running')
+        if any(l.startswith('/dev/mmcblk1') for l in system.read('/proc/mounts').split('\n')) or system.root_device().startswith('mmcblk1'):
+            raise ValueError('the internal flash is in use; start from the SD card for a backup')
+        size = int(system.read('/sys/block/mmcblk1/size')) * 512; h = hashlib.sha256(); done = 0
+        self.backup = {'state': 'running', 'done': 0, 'size': size}; f = None
+        try:
+            f = open('/dev/mmcblk1', 'rb', buffering=0)
+            resp = web.StreamResponse(headers={'Content-Type': 'application/octet-stream', 'Content-Length': str(size), 'Content-Disposition': f'attachment; filename="{system.read("/proc/sys/kernel/hostname")}-internal-flash.img"'})
+            await resp.prepare(r)
+            def block(): b = f.read(1 << 20); h.update(b); os.posix_fadvise(f.fileno(), 0, done, os.POSIX_FADV_DONTNEED); return b
+            while b := await asyncio.to_thread(block): await resp.write(b); done += len(b); self.backup['done'] = done
+            await resp.write_eof()
+            if done != size: raise OSError('short read')
+            system.write(BACKUP_SUM, h.hexdigest() + '\n'); self.backup = {'state': 'done', 'time': int(time.time())}
+            return resp
+        finally:
+            if f: f.close()
+            if self.backup['state'] == 'running': self.backup = {'state': 'failed', 'done': done, 'size': size}
+
+    async def post_copy(self, r):
+        q = await r.json()
+        if self.job['state'] == 'running' or self.backup['state'] == 'running': raise ValueError('another copy is running')
+        if q.get('confirm') != COPY_PHRASE: raise ValueError('the confirmation text does not match')
+        proof = str(q.get('proof', ''))
+        if not re.search(r'\b[0-9a-fA-F]{64}\b', proof) or len(proof) > 20000: raise ValueError('enter the checksum of your backup')
+        self.job = {'state': 'running', 'lines': [], 'started': int(time.time())}; asyncio.create_task(self.copy(proof)); return web.json_response({})
+    async def copy(self, proof):
+        f = tempfile.NamedTemporaryFile('w', dir=RUN, suffix='.proof'); f.write(proof + '\n'); f.flush(); print('copy to internal flash started', flush=True)
+        try:
+            p = await asyncio.create_subprocess_exec('pfc200-copy-to-flash', '--backup', f.name, '--confirm', COPY_PHRASE, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            async for l in p.stdout: self.job['lines'] = (self.job['lines'] + [l.decode(errors='replace').rstrip()])[-60:]; print('copy:', self.job['lines'][-1], flush=True)
+            self.job['state'] = 'done' if await p.wait() == 0 else 'failed'
+        except Exception as e: self.job['state'] = 'failed'; self.job['lines'].append(str(e))
+        finally: f.close()
+
+    # --- settings
+    async def get_settings(self, r):
+        d = await asyncio.to_thread(system.settings)
+        return web.json_response({**d, 'name': self.config['name'], 'https': self.config['https'], 'logo': bool(self.logo()), 'serial': modbus.serial_present(),
+                                  'pending': os.path.exists(PENDING), 'shell_user': system.shell_user()})
+    async def get_timezones(self, r): return web.json_response(await asyncio.to_thread(system.timezones))
+    async def post_settings(self, r):
+        q = await r.json(); what = r.match_info['what']
+        if what == 'general':
+            name = str(q['name']).strip()
+            if len(name) > 60: raise ValueError('the name is too long')
+            if q['hostname'] != system.read('/proc/sys/kernel/hostname'): await asyncio.to_thread(system.set_hostname, str(q['hostname']))
+            self.config['name'] = name; self.save()
+        elif what == 'time': await asyncio.to_thread(system.set_time, str(q['timezone']), bool(q['ntp']), str(q.get('ntp_servers', '')), q.get('now'))
+        elif what == 'serial': await asyncio.to_thread(system.set_serial, q['mode'])
+        elif what == 'https':
+            self.config['https'] = bool(q['on'])
+            if q['on']: await asyncio.to_thread(self.certificate)
+            self.save(); await self.listen_https()
+        else: raise web.HTTPNotFound()
+        return await self.get_settings(r)
+
+    async def post_network(self, r):
+        """Apply, and go back after two minutes unless a browser reaches the controller and confirms."""
+        q = await r.json()
+        if os.path.exists(PENDING): raise ValueError('the last change is still waiting for confirmation')
+        new = {n: system.network_text(n, q[str(n)]) for n in (1, 2)}; old = {n: system.read(system.netfile(n)) or None for n in (1, 2)}
+        change = {n: t for n, t in new.items() if (t or '').strip() != (old[n] or '')}
+        if not change: return web.json_response({'changed': False})
+        a, b = (re.search(r'^Address=(\S+)', new[n] or '', re.M) for n in (1, 2))
+        if a and b:
+            import ipaddress
+            if ipaddress.ip_interface(a[1]).network.overlaps(ipaddress.ip_interface(b[1]).network): raise ValueError('X1 and X2 must be in different networks')
+        token = secrets.token_urlsafe(16); system.write(PENDING, json.dumps({'token': token, 'old': {n: old[n] and old[n] + '\n' for n in change}}))
+        async def later():
+            await asyncio.sleep(1); await asyncio.to_thread(system.network_apply, change); await asyncio.sleep(NETWORK_SECONDS); await self.network_back()
+        self.network_timer = asyncio.create_task(later()); return web.json_response({'changed': True, 'token': token, 'seconds': NETWORK_SECONDS, 'addresses': [m[1].split('/')[0] for n, m in ((1, a), (2, b)) if m and n in change]})
+    async def network_back(self):
+        if os.path.exists(PENDING):
+            print('network change was not confirmed, going back', flush=True)
+            old = json.loads(system.read(PENDING))['old']; await asyncio.to_thread(system.network_apply, {int(n): t for n, t in old.items()}); os.unlink(PENDING)
+    async def post_confirm(self, r):
+        q = await r.json(); p = json.loads(system.read(PENDING, '{}'))
+        if not p or not hmac.compare_digest(p['token'], str(q['token'])): raise ValueError('nothing to confirm')
+        if self.network_timer: self.network_timer.cancel()
+        os.unlink(PENDING); print('network change confirmed', flush=True); return web.json_response({})
+
+    @staticmethod
+    def logo(): return next((f'{VAR}/logo.{e}' for e in LOGOS if os.path.exists(f'{VAR}/logo.{e}')), None)
+    async def get_logo(self, r):
+        f = self.logo() or f'{STATIC}/wago.svg'
+        # an uploaded SVG is only ever shown as a picture; this keeps it from running scripts if opened directly
+        return web.FileResponse(f, headers={'Content-Type': LOGOS[f.rsplit('.', 1)[1]], 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"})
+    async def post_logo(self, r):
+        b = await r.read()
+        if len(b) > 1 << 20: raise ValueError('the picture is larger than 1 MB')
+        kind = 'png' if b[:8] == b'\x89PNG\r\n\x1a\n' else 'jpg' if b[:3] == b'\xff\xd8\xff' else 'webp' if b[:4] == b'RIFF' and b[8:12] == b'WEBP' else 'svg' if b'<svg' in b[:2000] else None
+        if not kind: raise ValueError('use a PNG, JPEG, WebP or SVG picture')
+        self.no_logo(); tmp = f'{VAR}/new'; open(tmp, 'wb').write(b); os.replace(tmp, f'{VAR}/logo.{kind}'); return web.json_response({})
+    async def delete_logo(self, r): self.no_logo(); return web.json_response({})
+    def no_logo(self):
+        while f := self.logo(): os.unlink(f)
+
+    async def post_power(self, r):
+        a = (await r.json())['action']
+        if a not in ('reboot', 'poweroff'): raise ValueError('unknown action')
+        if self.job['state'] == 'running': raise ValueError('the copy to internal flash is running')
+        print(f'{a} from the web page', flush=True); asyncio.get_running_loop().call_later(1, lambda: subprocess.Popen(['systemctl', a])); return web.json_response({})
+
+    # --- shell
+    async def get_shell(self, r):
+        ws = web.WebSocketResponse(heartbeat=20, max_msg_size=1 << 20); await ws.prepare(r); r['ws'] = ws
+        user = system.shell_user(); master, slave = pty.openpty(); fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('4H', 24, 80, 0, 0))
+        p = subprocess.Popen(['/usr/sbin/runuser', '-l', user], stdin=slave, stdout=slave, stderr=slave, start_new_session=True, env={'TERM': 'xterm-256color', 'PATH': '/usr/bin:/bin'},
+                             preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0)); os.close(slave)
+        print(f'shell for {user} opened from {r.remote}', flush=True); loop = asyncio.get_running_loop(); queue = asyncio.Queue()
+        def readable():
+            try: b = os.read(master, 65536)
+            except OSError: b = b''
+            queue.put_nowait(b)
+            if not b or queue.qsize() > 50: loop.remove_reader(master)      # full: go on when the browser has caught up
+        loop.add_reader(master, readable)
+        async def output():
+            while b := await queue.get():
+                await ws.send_bytes(b)
+                if queue.qsize() == 50: loop.add_reader(master, readable)
+            await ws.close()
+        out = asyncio.create_task(output())
+        try:
+            async for m in ws:
+                if self.sessions.get(r['session'], 0) < time.monotonic(): break
+                if m.type == WSMsgType.BINARY: await asyncio.to_thread(self.write_all, master, m.data)
+                elif m.type == WSMsgType.TEXT:
+                    q = json.loads(m.data); fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack('4H', min(500, max(2, int(q['rows']))), min(500, max(2, int(q['cols']))), 0, 0))
+        except (ValueError, KeyError, OSError): pass
+        finally:
+            out.cancel(); loop.remove_reader(master); os.close(master)
+            try: os.killpg(p.pid, signal.SIGHUP)
+            except ProcessLookupError: pass
+            await asyncio.to_thread(self.reap, p); print('shell closed', flush=True)
+        return ws
+    @staticmethod
+    def write_all(fd, d):
+        while d: d = d[os.write(fd, d):]
+    @staticmethod
+    def reap(p):
+        try: p.wait(5)
+        except subprocess.TimeoutExpired: p.kill(); p.wait()
+
+    # --- start
+    def certificate(self):
+        if os.path.exists(f'{ETC}/web.key'): return
+        h = system.read('/proc/sys/kernel/hostname'); old = os.umask(0o077)
+        try: system.run('openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '3650', '-subj', f'/CN={h}',
+                        '-addext', f'subjectAltName=DNS:{h},DNS:{h}.local', '-keyout', f'{ETC}/web.key', '-out', f'{ETC}/web.crt', timeout=60)
+        finally: os.umask(old)
+    async def listen_https(self):
+        if self.runners: await self.runners.pop().stop()
+        if self.config['https']:
+            c = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH); c.load_cert_chain(f'{ETC}/web.crt', f'{ETC}/web.key')
+            s = web.TCPSite(self.runner, None, 443, ssl_context=c, shutdown_timeout=1); await s.start(); self.runners.append(s)
+
+    async def background(self):
+        n = 0; await asyncio.sleep(5)
+        while True:
+            try:
+                self.sampler.sample(); n += 1
+                if n % 17280 == 60: await asyncio.to_thread(system.clean_logs)
+            except Exception as e: print('sampler:', e, flush=True)
+            self.sessions = {k: v for k, v in self.sessions.items() if v > time.monotonic()}
+            await asyncio.sleep(5)
+
+    async def index(self, r): return web.FileResponse(f'{STATIC}/index.html')
+
+    async def main(self):
+        for d in (ETC, VAR, RUN): os.makedirs(d, exist_ok=True)
+        os.chmod(VAR, 0o700)
+        if not os.path.exists(AUTH): print('no web password yet; setup code:', setup_code(), flush=True)
+        await self.network_back()
+        app = web.Application(middlewares=[self.guard], client_max_size=2 << 20); a = app.router
+        a.add_get('/', self.index); a.add_static('/static/', STATIC)
+        for path, fn in {'session': self.get_session, 'status': self.get_status, 'history': self.get_history, 'io': self.get_io, 'logs': self.get_logs, 'logs/settings': self.get_logset,
+                         'logs/file': self.get_logfile, 'storage': self.get_storage, 'storage/folders': self.get_folders, 'storage/backup': self.get_backup, 'settings': self.get_settings,
+                         'timezones': self.get_timezones, 'logo': self.get_logo, 'shell': self.get_shell}.items(): a.add_get('/api/' + path, fn)
+        for path, fn in {'setup': self.post_setup, 'login': self.post_login, 'logout': self.post_logout, 'password': self.post_password, 'io/{action}': self.post_io, 'client': self.post_client,
+                         'logs/settings': self.post_logset, 'storage/copy': self.post_copy, 'settings/{what}': self.post_settings, 'network': self.post_network, 'network/confirm': self.post_confirm,
+                         'logo': self.post_logo, 'power': self.post_power}.items(): a.add_post('/api/' + path, fn)
+        a.add_delete('/api/logo', self.delete_logo)
+        self.runner = web.AppRunner(app, access_log=None, handler_cancellation=True); await self.runner.setup(); await web.TCPSite(self.runner, None, PORT, shutdown_timeout=1).start()
+        try: await self.listen_https()
+        except (OSError, ssl.SSLError) as e: print('https:', e, flush=True)
+        print(f'listening on port {PORT}', flush=True); done = asyncio.Event()
+        for s in (signal.SIGTERM, signal.SIGINT): asyncio.get_running_loop().add_signal_handler(s, done.set)
+        t = asyncio.create_task(self.background()); await done.wait(); t.cancel(); await self.runner.cleanup()
+
+
+def cli():
+    a = sys.argv[1:]
+    if a and os.geteuid(): sys.exit('run with sudo')
+    if a == ['--setup-code']: print('a web password is already set' if os.path.exists(AUTH) else setup_code())
+    elif a == ['--set-password']:
+        p = getpass.getpass('New web password: ')
+        if p != getpass.getpass('Again: '): sys.exit('the two entries differ')
+        try: os.makedirs(ETC, exist_ok=True); set_password(p); setup_done(); print('done')
+        except ValueError as e: sys.exit(str(e))
+    elif a: sys.exit(__doc__)
+    else: asyncio.run(Server().main())
+
+if __name__ == '__main__': cli()

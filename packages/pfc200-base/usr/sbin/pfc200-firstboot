@@ -26,6 +26,9 @@ for n in 1 2; do
 	  printf '\n[Link]\nRequiredForOnline=no\n'; } > "/etc/systemd/network/50-ethX$n.network"
 	log "X$n set to $a"
 done
+# code for the first visit of the web page; without it a random one is shown on the service port
+code=$(get WEB_SETUP_CODE)
+if [ ${#code} -ge 8 ]; then mkdir -p /etc/pfc200; (umask 077; printf '%s\n' "$code" > /etc/pfc200/web-setup-code); log "web setup code taken from pfc200.conf"; fi
 [ -z "$mounted" ] || umount "$conf"
 
 ssh-keygen -A || exit 1
