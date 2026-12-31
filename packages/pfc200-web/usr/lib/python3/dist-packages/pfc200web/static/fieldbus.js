@@ -3,8 +3,8 @@
 
 // ---------------- front panel: RUN/STOP switch and USR LEDs
 const LEDCOL = ["off", "green", "red", "orange"], USR = ["u1", "u2", "u3", "u4", "u5", "u6", "u7"];
-const GATE = { outputs: "Outputs (they go off)", modbus: "Modbus TCP server", rtu: "Modbus RTU server", eip: "EtherNet/IP adapter", opcua: "OPC UA server", mqtt: "MQTT", broker: "MQTT broker" };
-const WRITER = { manual: "manual mode", modbus: "Modbus", eip: "EtherNet/IP", opcua: "OPC UA", mqtt: "MQTT" };
+const GATE = { outputs: "Outputs (they go off)", modbus: "Modbus TCP server", rtu: "Modbus RTU server", eip: "EtherNet/IP adapter", opcua: "OPC UA server", mqtt: "MQTT", data: "Data layer and its devices", broker: "MQTT broker" };
+const WRITER = { manual: "manual mode", modbus: "Modbus", eip: "EtherNet/IP", opcua: "OPC UA", data: "Data layer", mqtt: "MQTT" };
 const wsUrl = p => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/${p}`;
 /** Warning for a page whose protocol cannot write now, or null */
 const cannotWrite = (name, w, blocked) => blocked ? h("div", { class: "note warning" }, `The controller is at STOP. ${name} can read, the outputs stay off.`) : w && w !== name ? h("div", { class: "note warning" }, `${WRITER[w] === "manual mode" ? "Manual mode is on" : "The outputs are set by " + WRITER[w]}, so ${WRITER[name]} can only read. This can be changed on the page `, h("a", { href: "#io" }, "I/O modules"), ".") : null;
@@ -61,7 +61,7 @@ function asmDiagram(sizes, pick) {
 }
 function pEip(el) {
   const top = h("div"), diagram = h("div"), logix = h("div"), m = page; let d, key = "", dkey = ""; el.append(top, h("section", { class: "panel" }, h("h2", null, "Assembly instances: which data travels"), h("p", null, "The PLC opens a connection with one instance for each direction. Choose by the modules in this node: with digital modules only, 102 and 105 are enough; 101 and 104 always fit. Within an instance the analog words come first, then the digital bits, each in the order of the modules."), diagram, logix));
-  const scan = eipScanner(p => { pick = p; dkey = ""; if (d) draw(); }); let pick = []; el.append(scan);
+  const scan = eipScanner(p => { pick = p; dkey = ""; if (d) draw(); }); let pick = []; el.append(deviceSection(["eip"]), scan);
   const set = q => go(async () => { d = await api("io/config", q); key = ""; draw(); }, "Saved");
   function draw() {
     const c = d.config; if (!c) return fill(top, h("div", { class: "note critical" }, "The I/O service is not running: " + d.offline)); const e = d.eip, held = d.panel.switch.blocked;
@@ -141,7 +141,7 @@ function eipScanner(picked) {
   for (const k of ["output", "input"]) i[k].onchange = () => { if (sizes[i[k].value] != null) i[k + "_size"].value = sizes[i[k].value]; const o = +i.output.value; if (k === "output") { i.heartbeat.checked = o === 198 || o === 199; i.header.checked = !i.heartbeat.checked; if (i.heartbeat.checked) i.output_size.value = 0; } picked([+i.output.value, +i.input.value]); };
   leave.push(() => { if (ws) { ws.onclose = null; ws.close(); } });
   fill(form, h("legend", null, "Connection"), h("div", { class: "row" }, field("Output instance", i.output), field("Size (bytes)", i.output_size), field("Input instance", i.input), field("Size (bytes)", i.input_size), field("Config instance", i.config), field("RPI (ms)", i.rpi_ms)), h("div", { class: "row mid" }, h("label", { class: "c" }, i.header, "Run/idle header"), h("label", { class: "c" }, i.multicast, "Inputs by multicast"), h("label", { class: "c" }, i.heartbeat, "No outputs, heartbeat only")));
-  return h("section", { class: "panel" }, h("h2", null, "Scanner, to test an adapter"), h("p", { class: "muted" }, "Plays the PLC, for this controller (127.0.0.1) or for another device in the network. “Auto configure” asks the device for its assembly instances and their sizes and fills in the settings."),
+  return h("section", { class: "panel" }, h("h2", null, "Test scanner"), h("p", { class: "muted" }, "Plays the PLC, for this controller (127.0.0.1) or for another device in the network. “Auto configure” asks the device for its assembly instances and their sizes and fills in the settings. The connection ends when you leave this page; for continuous operation add the device above."),
     h("div", { class: "row" }, field("Address of the device", i.host), find, field("Modules", i.want), h("label", { class: "c", style: "padding-bottom:8px" }, i.status, "with status byte"), h("label", { class: "c", style: "padding-bottom:8px" }, i.only, "read only"), auto), devs, about, form, h("div", { class: "row mid" }, con, state), live);
 }
 

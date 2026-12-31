@@ -1,13 +1,14 @@
 #!/usr/bin/python3
 """Tests the data layer with two simulated controllers: A runs it, B is the remote device by Modbus TCP, RTU and EtherNet/IP.
 Runs as root in a Debian container with mosquitto, python3-paho-mqtt, python3-aiohttp, iproute2:
-  docker run --rm -v $PWD:/r:ro IMAGE python3 /r/test/datalayer.py"""
+  docker run --rm -v $PWD:/r:ro IMAGE python3 /r/test/datalayer.py
+--no-eip leaves EtherNet/IP out. Needed on a controller whose own adapter is on: the test would connect to the real outputs."""
 import json, os, pty, select, signal, socket, subprocess, sys, tempfile, threading, time, tty
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); K, W = f'{R}/packages/pfc200-kbus', f'{R}/packages/pfc200-web/usr/lib/python3/dist-packages'
 sys.dont_write_bytecode = True; sys.path[:0] = [W, f'{K}/usr/lib/python3/dist-packages']; T = tempfile.mkdtemp(); os.environ['PFC200_ETC'] = f'{T}/etc'
 from pfc200web import dataconf as dc
 import paho.mqtt.client as paho
-bad = 0
+bad = 0; EIP = '--no-eip' not in sys.argv
 def check(name, got, want=True):
     global bad; ok = got == want; bad += not ok; print('ok  ' if ok else 'FAIL', name, '' if ok else f'got {got!r}, want {want!r}', flush=True)
 def refuses(name, part, fn):
@@ -60,7 +61,7 @@ def iod(n, cfg, serial='/dev/null'):
 def ask(path, **q):
     with socket.socket(socket.AF_UNIX) as s: s.settimeout(15); s.connect(path); f = s.makefile('rw'); f.write(json.dumps(q) + '\n'); f.flush(); return json.loads(f.readline())
 A = lambda **q: ask(f'{T}/A/s', **q); B = lambda **q: ask(f'{T}/B/s', **q)
-iod('A', {'data': True}); iod('B', {'modbus': True, 'port': 15502, 'rtu': True, 'unit': 7, 'parity': 'N', 'eip': True}, s2)
+iod('A', {'data': True}); iod('B', {'modbus': True, 'port': 15502, 'rtu': True, 'unit': 7, 'parity': 'N', 'eip': EIP}, s2)
 os.makedirs(f'{T}/etc'); procs.append(subprocess.Popen(['mosquitto', '-p', '11883'], stderr=subprocess.DEVNULL))
 json.dump({'host': '127.0.0.1', 'port': 11883, 'base': 't', 'node': 'n', 'interval_ms': 100}, open(f'{T}/etc/mqtt.json', 'w'))
 def output(who, bit): i = who(op='status')['image']; b = bytes.fromhex(i['out']); at = i['out_first'] + bit; return b[at >> 3] >> (at & 7) & 1
@@ -104,10 +105,11 @@ try:
     save(maps=[*CFG['maps'][:6], {**CFG['maps'][7], 'fault': 'hold'}, *CFG['maps'][8:]], globals=GLOBALS.replace('"raw": 0', '"raw": 0, "new": 5')); check('reload', L(op='reload'), {}); check('live values stay, new ones start', (val('data/tank/set point'), val('data/new')), (400, 5))
     until('input is on', lambda: output(A, 3), 1); B(op='config', set={'modbus': False}); time.sleep(1.5); a = [output(A, 3) for _ in range(20) if not time.sleep(0.05)]; check('hold: the last value stays', len(set(a)), 1); B(op='config', set={'modbus': True})
     A(op='manual', id='x', start=True); until('manual mode: mapping says why', lambda: 'manual mode is on' in L()['maps'][2]['text']); A(op='manual_end', id='x'); L(op='write', values={'data/tank/pump': True}); until('works again', lambda: output(A, 0), 1)
-    print('--- EtherNet/IP'); B(op='config', set={'writer': 'eip'}); ed = {'name': 'eip', 'kind': 'eip', 'host': '127.0.0.1', 'output': 101, 'output_size': 6, 'input': 104, 'input_size': 16, 'config': 100, 'rpi_ms': 20, 'variables': [{'name': 'status', 'area': 'in', 'type': 'uint8', 'address': 0}, {'name': 'ai1', 'area': 'in', 'type': 'uint16', 'address': 1}, {'name': 'ao1', 'area': 'out', 'type': 'int16', 'address': 0}, {'name': 'do2', 'area': 'out', 'type': 'bool', 'address': 4, 'bit': 1}]}
-    save(devices=[ed], maps=[M('data/lamp', 'dev/eip/do2'), M('data/tank/set point', 'dev/eip/ao1'), M('data/tank/level', 'dev/eip/ai1', 'left')]); L(op='reload'); until('connected', lambda: dev('eip'), (True, 'running')); until('digital output', lambda: output(B, 1), 1); until('analog output', lambda: outword(B, 0), 400); until('input', lambda: 1000 < val('data/tank/level') < 4000); check('status byte', val('dev/eip/status'), 0)
-    save(maps=CFG['maps'][1:]); L(op='reload'); until('without its mapping the output goes off', lambda: output(B, 1), 0); check('the connection stayed', L()['devices']['eip']['failed'], 0)
-    B(op='config', set={'eip': False}); until('adapter gone', lambda: dev('eip')[0], False); B(op='config', set={'eip': True}); until('back by itself', lambda: dev('eip')[0], t=20); until('output is there again', lambda: outword(B, 0), 400)
+    if EIP:
+        print('--- EtherNet/IP'); B(op='config', set={'writer': 'eip'}); ed = {'name': 'eip', 'kind': 'eip', 'host': '127.0.0.1', 'output': 101, 'output_size': 6, 'input': 104, 'input_size': 16, 'config': 100, 'rpi_ms': 20, 'variables': [{'name': 'status', 'area': 'in', 'type': 'uint8', 'address': 0}, {'name': 'ai1', 'area': 'in', 'type': 'uint16', 'address': 1}, {'name': 'ao1', 'area': 'out', 'type': 'int16', 'address': 0}, {'name': 'do2', 'area': 'out', 'type': 'bool', 'address': 4, 'bit': 1}]}
+        save(devices=[ed], maps=[M('data/lamp', 'dev/eip/do2'), M('data/tank/set point', 'dev/eip/ao1'), M('data/tank/level', 'dev/eip/ai1', 'left')]); L(op='reload'); until('connected', lambda: dev('eip'), (True, 'running')); until('digital output', lambda: output(B, 1), 1); until('analog output', lambda: outword(B, 0), 400); until('input', lambda: 1000 < val('data/tank/level') < 4000); check('status byte', val('dev/eip/status'), 0)
+        save(maps=CFG['maps'][1:]); L(op='reload'); until('without its mapping the output goes off', lambda: output(B, 1), 0); check('the connection stayed', L()['devices']['eip']['failed'], 0)
+        B(op='config', set={'eip': False}); until('adapter gone', lambda: dev('eip')[0], False); B(op='config', set={'eip': True}); until('back by itself', lambda: dev('eip')[0], t=20); until('output is there again', lambda: outword(B, 0), 400)
     print('--- end'); save(maps=[M('data/tank/pump', 'io/3/out/1')]); L(op='reload'); until('output on', lambda: output(A, 0), 1); d.kill(); until('service killed: output off', lambda: output(A, 0), 0, 9)
     d = layer(); L2 = lambda: L(op='write', values={'data/tank/pump': True}); until('started again', lambda: L2(), {}); until('output on', lambda: output(A, 0), 1); d.send_signal(signal.SIGTERM); check('ends cleanly', d.wait(10), 0); check('output off at once', output(A, 0), 0); time.sleep(0.3); check('MQTT says offline', G('data-status'), {'online': False}); check('stored commands were ignored', G('data')['raw'] in (0, 1))
 finally:
