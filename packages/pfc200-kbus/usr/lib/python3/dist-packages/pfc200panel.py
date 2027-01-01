@@ -10,7 +10,7 @@ FLAGS = os.environ.get('PFC200_PANEL_RUN', '/run/pfc200-panel')
 NAMES = ('u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7')
 COLOURS = ('off', 'green', 'red', 'orange')                      # + "-blink"; as a number: 0 to 3, + 4 for blinking
 POSITIONS = ('unknown', 'run', 'stop', 'reset')
-UNITS = {'opcua': 'pfc200-opcua', 'mqtt': 'pfc200-mqtt', 'broker': 'mosquitto'}
+UNITS = {'opcua': 'pfc200-opcua', 'mqtt': 'pfc200-mqtt', 'data': 'pfc200-data', 'broker': 'mosquitto'}
 GATES = ('outputs', 'modbus', 'rtu', 'eip', *UNITS)              # what the switch can stop
 EVIOCGSW, EVIOCGKEY = 0x8008451b, 0x80084518                     # _IOR('E', 0x1b / 0x18, 8 bytes)
 

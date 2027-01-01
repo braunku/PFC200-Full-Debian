@@ -32,7 +32,7 @@ Levels 2 to 4 need root.
 ```
 modules ── KBUS ── co-processor (XE164) ── SPI ── spi-wago-kbus (kernel) ── /dev/kbus0
                                                                                │
-                                   kbus.py + kbus_map.py ── pfc200-iod ── /run/pfc200-iod.sock ── web page, MQTT, OPC UA
+                                   kbus.py + kbus_map.py ── pfc200-iod ── /run/pfc200-iod.sock ── web page, MQTT, OPC UA, data layer
                                                                   └── Modbus TCP and RTU, EtherNet/IP
 ```
 
@@ -84,14 +84,14 @@ Unix stream socket `/run/pfc200-iod.sock`, root only. Send one JSON object per l
 | `{"op": "panel", "run": true, "leds": {"u1": "green"}}` | set them, both parts optional, only in remote mode: see [PANEL.md](PANEL.md) |
 
 This is the "manual mode" of the web page: only one user at a time, and a second `start` with another id is refused.
-`config`, `source_write` and a `status` request with `lease` are for the web page, MQTT and OPC UA. Do not use them in other programs.
+`config`, `source_write` and a `status` request with `lease` are for the web page, MQTT, OPC UA and the data layer. Do not use them in other programs.
 
 Important fields of the `status` answer:
 
 | Field | Meaning |
 |---|---|
 | `running`, `error` | is the bus running, and if not, why |
-| `writer` | who may write: `manual`, `modbus`, `eip`, `opcua` or `mqtt` |
+| `writer` | who may write: `manual`, `modbus`, `eip`, `opcua`, `data` (the [data layer](DATALAYER.md)) or `mqtt` |
 | `panel` | `switch` and `leds`. `outputs` in `panel.switch.blocked` means: STOP, all outputs are held off |
 | `modules[]` | `id` (see [module identification](#module-identification)), `bits`, `kind`, and `in` and `out` as `[first bit in the image, number of bits]` |
 | `image.in`, `image.out` | process images as hex. Words are little-endian |
@@ -209,7 +209,7 @@ RestartSec=2
 WantedBy=multi-user.target
 ```
 `sudo systemctl disable --now pfc200-iod && sudo systemctl enable --now my-io`. The I/O page, the front panel, Modbus, EtherNet/IP and the modules in
-MQTT and OPC UA do not work meanwhile. `pfc200-kbus.service` loads the co-processor and must stay enabled.
+MQTT, OPC UA and the data layer do not work meanwhile. `pfc200-kbus.service` loads the co-processor and must stay enabled.
 
 ## Level 4: /dev/kbus0
 Character device, root only. Everything is little-endian. Frames and commands are limited to 4096 bytes. A call blocks until the

@@ -7,16 +7,16 @@ outputs: manual mode first, then the one chosen in the setting "writer". --simul
 import asyncio, fcntl, glob, json, os, signal, socket, struct, subprocess, sys, termios, threading, time
 import eip, kbus, kbus_map, pfc200panel
 
-VERSION = (1, 4)
+VERSION = (1, 6)
 SOCKET = os.environ.get('PFC200_IOD_SOCKET', '/run/pfc200-iod.sock')
 CONFIG = os.environ.get('PFC200_IOD_CONFIG', '/etc/pfc200/io.json')
 SERIAL = os.environ.get('PFC200_SERIAL', '/dev/ttyS1')
 BAUDS = (1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200)
 DEFAULTS = {'modbus': False, 'port': 502, 'rtu': False, 'unit': 1, 'baud': 9600, 'parity': 'E', 'stop': 1, 'cycle_ms': 10, 'item': 8212, 'max_clients': 10,
-            'eip': False, 'eip_hold': False, 'opcua': False, 'writer': 'auto', 'switch': 'remote', 'gate': [], 'leds': 'local',
+            'eip': False, 'eip_hold': False, 'opcua': False, 'data': False, 'writer': 'auto', 'switch': 'remote', 'gate': [], 'leds': 'local',
             'watchdog': {'time': 0, 'mask': 0, 'mask2': 0, 'close': 0}}
 MANUAL_TIMEOUT = 15
-WRITERS = ('auto', 'modbus', 'eip', 'opcua', 'mqtt')
+WRITERS = ('auto', 'modbus', 'eip', 'opcua', 'data', 'mqtt')
 LOADED = '/var/lib/pfc200-kbus/XE164L1.bin'
 
 
@@ -426,8 +426,8 @@ class Daemon:
         c = self.config
         if self.manual: return 'manual'
         if c['writer'] != 'auto': return c['writer']
-        return 'modbus' if c['modbus'] or c['rtu'] else 'eip' if c['eip'] else 'opcua' if c['opcua'] else 'mqtt'
-    WHO = {'manual': 'manual mode is on', 'modbus': 'the Modbus server sets the outputs', 'eip': 'EtherNet/IP sets the outputs', 'opcua': 'OPC UA sets the outputs', 'mqtt': 'MQTT sets the outputs'}
+        return 'modbus' if c['modbus'] or c['rtu'] else 'eip' if c['eip'] else 'opcua' if c['opcua'] else 'data' if c['data'] else 'mqtt'
+    WHO = {'manual': 'manual mode is on', 'modbus': 'the Modbus server sets the outputs', 'eip': 'EtherNet/IP sets the outputs', 'opcua': 'OPC UA sets the outputs', 'data': 'the data layer sets the outputs', 'mqtt': 'MQTT sets the outputs'}
     def why_not(self, who):
         """Reason why this party cannot write outputs now, or None"""
         if self.panel.blocked('outputs'): return 'the controller is at STOP'
@@ -521,7 +521,7 @@ class Daemon:
                 if k in c:
                     if not isinstance(c[k], int) or not lo <= c[k] <= hi: raise ValueError(f'{k} must be {lo} to {hi}')
                     new[k] = c[k]
-            for k in ('modbus', 'rtu', 'eip', 'eip_hold', 'opcua'):
+            for k in ('modbus', 'rtu', 'eip', 'eip_hold', 'opcua', 'data'):
                 if k in c: new[k] = bool(c[k])
             if 'gate' in c: new['gate'] = [g for g in pfc200panel.GATES if g in c['gate']]
             for k, ok in (('writer', WRITERS), ('switch', ('local', 'remote')), ('leds', ('local', 'remote')), ('baud', BAUDS), ('parity', ('N', 'E', 'O')), ('stop', (1, 2)), ('unit', range(1, 248))):
@@ -558,8 +558,8 @@ class Daemon:
                 elif 0 <= v <= 0xffff: self.bus.bus.set_word(int(q['word']), v)
                 else: raise ValueError('value must be 0 to 65535')
             return {}
-        if op == 'source_write':    # MQTT and OPC UA
-            if q['source'] not in ('mqtt', 'opcua'): raise ValueError('unknown source')
+        if op == 'source_write':    # MQTT, OPC UA and the data layer
+            if q['source'] not in ('mqtt', 'opcua', 'data'): raise ValueError('unknown source')
             no = self.why_not(q['source'])
             if no: raise ValueError(no)
             if time.monotonic() > self.lease.get(q['source'], 0): raise ValueError('no connection')

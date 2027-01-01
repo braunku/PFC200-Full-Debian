@@ -71,7 +71,7 @@ def is_number(v): return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 class Node:
     """The controller as MQTT and OPC UA show it: the same names, values and rules in both."""
-    WRITER = {'manual': 'manual mode is on', 'modbus': 'the Modbus server is on', 'eip': 'EtherNet/IP sets the outputs', 'opcua': 'OPC UA sets the outputs', 'mqtt': 'MQTT sets the outputs'}
+    WRITER = {'manual': 'manual mode is on', 'modbus': 'the Modbus server is on', 'eip': 'EtherNet/IP sets the outputs', 'opcua': 'OPC UA sets the outputs', 'data': 'the data layer sets the outputs', 'mqtt': 'MQTT sets the outputs'}
     def __init__(self, source, name, real, write, label):
         """source: mqtt or opcua; real: analog values with units, otherwise raw; write: other devices may write"""
         self.source, self.name, self.real, self.may_write, self.label = source, name, real, write, label

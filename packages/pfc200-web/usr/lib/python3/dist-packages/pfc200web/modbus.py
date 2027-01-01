@@ -113,16 +113,20 @@ def expected(rx):
     return 10 if rx[1] == 22 else 8
 
 
-def rtu(q, pdu):
-    """Blocking; the caller makes sure that only one request runs."""
+def rtu(q, pdu, patience=0):
+    """Blocking; the caller makes sure that only one request runs. patience: seconds to wait for another program at the port"""
     if not serial_present(): raise ValueError('this controller has no serial port')
     unit = number(q, 'unit', 0, 247, 1); baud = number(q, 'baud', 1200, 115200, 9600); timeout = number(q, 'timeout', 50, 30000, 1000) / 1000
     parity, stop = q.get('parity', 'E'), number(q, 'stop', 1, 2, 1)
     if baud not in BAUDS or parity not in ('N', 'E', 'O'): raise ValueError('unknown serial setting')
     fd = os.open(SERIAL, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     try:
-        try: fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError: raise ValueError('the serial port is in use, perhaps by the Modbus RTU server') from None
+        give_up = time.monotonic() + patience
+        while True:
+            try: fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB); break
+            except BlockingIOError:
+                if time.monotonic() >= give_up: raise ValueError('the serial port is in use, perhaps by the Modbus RTU server') from None
+                time.sleep(0.02)
         s = getattr(termios, f'B{baud}'); c = termios.CS8 | termios.CREAD | termios.CLOCAL
         if parity != 'N': c |= termios.PARENB | (termios.PARODD if parity == 'O' else 0)
         if stop == 2: c |= termios.CSTOPB

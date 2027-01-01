@@ -17,7 +17,7 @@ The controller has a run state, RUN or STOP. The RUN LED shows it: green is RUN,
 
 | Mode | RUN and STOP come from | What STOP can hold back |
 |---|---|---|
-| **Local** | the switch | the outputs, Modbus TCP, Modbus RTU, EtherNet/IP, OPC UA, MQTT, the MQTT broker: tick what you want |
+| **Local** | the switch | the outputs, Modbus TCP, Modbus RTU, EtherNet/IP, OPC UA, the data layer, MQTT, the MQTT broker: tick what you want |
 | **Remote** (default) | programs, or the buttons on the page | only the outputs |
 
 - *Hold back the outputs* switches all outputs off at STOP. Nobody can write them until RUN, not even manual mode.

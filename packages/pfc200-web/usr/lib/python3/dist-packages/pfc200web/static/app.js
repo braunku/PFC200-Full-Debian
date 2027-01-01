@@ -50,10 +50,11 @@ const ICON = {
   server: '<rect x="4" y="3" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="7" rx="1.5"/><path d="M8 6.5v.01M8 17.5v.01M12 10v4"/>', client: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
   mqtt: '<path d="M4 20a16 16 0 0 0-1-1M3 11a10 10 0 0 1 10 10M3 4a17 17 0 0 1 17 17"/><circle cx="4.5" cy="19.5" r="1.2"/>', broker: '<circle cx="12" cy="12" r="3"/><circle cx="4.5" cy="5" r="2"/><circle cx="19.5" cy="5" r="2"/><circle cx="12" cy="21" r="1.8"/><path d="M6 6.5l3.8 3.4M18 6.5l-3.8 3.4M12 15v4"/>',
   panel: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7v.01M8 11v.01M8 15v.01M12 11h4M14 8v6"/>', eip: '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>', opcua: '<path d="M4 7h7v10H4zM13 4h7v6h-7zM13 14h7v6h-7zM11 12h1"/>',
+  data: '<path d="M12 3l8 4-8 4-8-4zM4 12l8 4 8-4M4 17l8 4 8-4"/>',
   logs: '<path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/>', storage: '<path d="M7 3h8l4 4v14H5V5zM9 3v5M12 3v5M15 4v4"/>', shell: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>',
   setup: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
 };
-const PAGES = { status: ["Status", pStatus], io: ["I/O modules", pIo], panel: ["Front panel", pPanel], server: ["Modbus server", pServer], client: ["Modbus client", pClient], mqtt: ["MQTT", pMqtt], broker: ["MQTT broker", pBroker], eip: ["EtherNet/IP", pEip], opcua: ["OPC UA", pOpcua], logs: ["Logs", pLogs], storage: ["Storage", pStorage], shell: ["Shell", pShell], setup: ["Setup", pSetup] };
+const PAGES = { status: ["Status", pStatus], io: ["I/O modules", pIo], panel: ["Front panel", pPanel], data: ["Data layer", pData], server: ["Modbus server", pServer], client: ["Modbus client", pClient], mqtt: ["MQTT", pMqtt], broker: ["MQTT broker", pBroker], eip: ["EtherNet/IP", pEip], opcua: ["OPC UA", pOpcua], logs: ["Logs", pLogs], storage: ["Storage", pStorage], shell: ["Shell", pShell], setup: ["Setup", pSetup] };
 const S = { state: "" }; let leave = [], page = 0;
 const logo = () => h("div", { class: "logo" + (S.own_logo ? " own" : "") }, h("img", { src: "/api/logo?" + (S.logoRev || 0), alt: S.name || "Logo" }));
 function themeSwitch() {
@@ -139,7 +140,7 @@ function pStatus(el, head) {
   const load = async () => { rows = await api("history?range=" + (range === "24h" ? "24h" : "1h")); if (range === "10m") rows = rows.filter(r => r[0] > rows[rows.length - 1][0] - 600); };
   const tb = h("button", { class: "small", onclick: () => { asTable = !asTable; tb.textContent = asTable ? "Show graph" : "Show table"; fill(chart, trend(rows, asTable)); } }, "Show table");
   const front = panelBox(), frontP = panel(null, h("div", { class: "row mid" }, h("h2", { style: "margin:0" }, "Front panel"), h("span", { class: "grow" }), h("a", { href: "#panel" }, "Settings")), front.el); frontP.hidden = true;
-  el.append(tiles, frontP, h("section", { class: "panel" }, h("div", { class: "row mid" }, h("h2", { style: "margin:0" }, "Utilisation"), h("span", { class: "grow" }), seg, tb), chart), h("div", { class: "cols" }, panel("Health", checks), panel("Open ports", ports), panel("Controller", info)));
+  el.append(tiles, overviewPanel(), frontP, h("section", { class: "panel" }, h("div", { class: "row mid" }, h("h2", { style: "margin:0" }, "Utilisation"), h("span", { class: "grow" }), seg, tb), chart), h("div", { class: "cols" }, panel("Health", checks), panel("Open ports", ports), panel("Controller", info)));
   const tile = (k, v, s, c, ...more) => h("div", { class: "tile" }, h("div", { class: "k" }, k), h("div", { class: "v " + (c || "") }, v), h("div", { class: "s" }, ...[s].flat()), ...more);
   const other = k => h("div", { class: "more" }, h("div", { class: "k" }, k.name, h("b", null, (k.used / k.total * 100).toFixed(0) + " %")), fillBar(k.used, k.total), h("div", { class: "s" }, `${size(k.used)} of ${size(k.total)}`));
   every(5000, async () => {
@@ -155,6 +156,7 @@ function pStatus(el, head) {
 
 // ---------------- I/O modules
 const LED8 = [35.5, 73.5].flatMap(x => [129.5, 148, 167.5, 185.5].map(y => [x, y])), LED16 = [121, 143.5, 165.5, 188, 212, 234.5, 256, 279.5].flatMap(y => [[37.5, y], [70.5, y]]), LED4 = [[22.5, 139], [67.5, 139], [22.5, 179.5], [67.5, 179.5]];
+window.lookOf = m => look({ type: m.type, ins: { length: m.ins }, outs: { length: m.outs } });
 function look(m) {
   const n = Math.max(m.ins.length, m.outs.length);
   if (m.type === "DI") return n > 8 ? ["di16", LED16, "sq"] : ["di8", LED8, "rect"];
@@ -179,12 +181,12 @@ function pIo(el, head) {
   const info = h("div", { class: "infobar" }), rack = h("div", { id: "rack" }), cards = h("div", { class: "cards" }), err = h("div"), saved = Math.min(125, Math.max(50, store("rack") || 100)); let shape = "", io;
   const manual = h("button", { hidden: true, onclick: go(async () => {
     if (io.mine) { await api("io/manual_end", {}); toast("Manual mode off, all outputs off"); }
-    else if (await ask("Switch manual mode on?", "You can then switch real outputs from this page, whatever is connected to them. Modbus, EtherNet/IP, OPC UA and MQTT cannot write in the meantime. When you leave this page or the browser loses the connection, all outputs go off.", "Manual mode on", true)) await api("io/manual", { start: true });
+    else if (await ask("Switch manual mode on?", "You can then switch real outputs from this page, whatever is connected to them. Modbus, EtherNet/IP, OPC UA, the data layer and MQTT cannot write in the meantime. When you leave this page or the browser loses the connection, all outputs go off.", "Manual mode on", true)) await api("io/manual", { start: true });
     await load(); }) });
   const off = h("button", { class: "danger", hidden: true, onclick: go(async () => { for (const m of io.modules) for (const c of m.outs) if (c.v) await api("io/write", { [m.id & 0x8000 ? "bit" : "word"]: c.at, value: 0 }); await load(); }, "All outputs off") }, "All outputs off");
   head.append(h("span", { class: "grow" }), off, manual, h("button", { onclick: go(async () => { await api("io/rescan", {}); setTimeout(() => load().catch(() => { }), 1500); }, "Looking for modules. Outputs go off for a moment.") }, "Scan again"));
   const pct = h("span", null, saved + "%"), size = h("input", { type: "range", min: 50, max: 125, value: saved, "aria-label": "Size of the picture", oninput: () => { rack.style.setProperty("--h", 4.6 * size.value + "px"); pct.textContent = size.value + "%"; store("rack", +size.value); } }); rack.style.setProperty("--h", 4.6 * saved + "px");
-  const by = select([["auto", "Automatic: Modbus, EtherNet/IP, OPC UA, MQTT; the first that is on"], ["modbus", "Modbus"], ["eip", "EtherNet/IP"], ["opcua", "OPC UA"], ["mqtt", "MQTT"]], "auto", { onchange: ev => go(async () => { by.blur(); await api("io/config", { writer: by.value }); await load(); }, "Saved. The outputs were switched off.")(ev) }), byRow = h("div", { class: "row mid" }, h("label", { class: "c" }, "Outputs may be set by", by), h("span", { class: "muted" }, "Only one at a time. All others can read."));
+  const by = select([["auto", "Automatic: Modbus, EtherNet/IP, OPC UA, data layer, MQTT; the first that is on"], ["modbus", "Modbus"], ["eip", "EtherNet/IP"], ["opcua", "OPC UA"], ["data", "Data layer"], ["mqtt", "MQTT"]], "auto", { onchange: ev => go(async () => { by.blur(); await api("io/config", { writer: by.value }); await load(); }, "Saved. The outputs were switched off.")(ev) }), byRow = h("div", { class: "row mid" }, h("label", { class: "c" }, "Outputs may be set by", by), h("span", { class: "muted" }, "Only one at a time. All others can read."));
   const box = h("section", { class: "rackbox" }, rack, h("label", { class: "c muted" }, "Size", size, pct));
   el.append(err, h("div", { class: "kinds" }, ["DI", "DO", "AI", "AO", "SPECIAL"].map(k => h("span", null, h("i", { class: "band " + k }), KIND[k]))), info, byRow, box, cards);
   const led = (p, i, c) => { const e = $(`[data-m="${p}-${i}"]`, rack); if (e) e.className = `led ${e.dataset.s} ${c}`; };
@@ -273,7 +275,7 @@ function pServer(el) {
 const FC = [[1, "1 Read coils"], [2, "2 Read discrete inputs"], [3, "3 Read holding registers"], [4, "4 Read input registers"], [5, "5 Write single coil"], [6, "6 Write single register"], [11, "11 Get event counter"], [15, "15 Write multiple coils"], [16, "16 Write multiple registers"], [22, "22 Mask write register"], [23, "23 Read/write multiple registers"]];
 const parseNum = (s, what) => { const t = String(s).trim(), v = /^-?(0x[0-9a-f]+|\d+)$/i.test(t) ? (t[0] === "-" ? -Number(t.slice(1)) : Number(t)) : NaN; if (Number.isNaN(v)) throw new Error(`${what}: “${t}” is not a number`); return v; };
 async function pClient(el) {
-  const m = page; let serial = false; try { serial = (await api("settings")).serial; } catch (e) { toast(e.message, true); } if (m !== page) return;
+  const m = page; el.append(deviceSection(["modbus_tcp", "modbus_rtu"])); let serial = false; try { serial = (await api("settings")).serial; } catch (e) { toast(e.message, true); } if (m !== page) return;
   const v = Object.assign({ transport: "tcp", host: "127.0.0.1", port: 502, unit: 1, timeout: 1000, baud: 9600, parity: "E", stop: 1, fc: 3, addr: "0", count: 8, values: "0", waddr: "0", and_mask: "0xFFFF", or_mask: "0x0000", format: "u16", poll: 1000 }, store("client")); if (!serial) v.transport = "tcp";
   const i = {}, inp = (k, a) => i[k] = h("input", { value: v[k], ...a }), sel = (k, o) => i[k] = select(o, v[k]);
   const seg = h("div", { class: "seg", role: "group", "aria-label": "Connection" }), tcp = h("fieldset", null, h("legend", null, "TCP"), h("div", { class: "row" }, field("Host name or IP address", inp("host", { style: "width:210px" })), field("Port", inp("port", { style: "width:90px" })), h("button", { type: "button", onclick: () => { i.host.value = "127.0.0.1"; i.port.value = 502; } }, "This controller"))),
@@ -310,7 +312,7 @@ async function pClient(el) {
     count = bad = 0; pollB.textContent = "Stop"; pollB.className = "danger"; polling = 1; const loop = async () => { if (!polling || m !== page) return; await once(q); if (polling && m === page) polling = setTimeout(loop, ms); }; loop();
   });
   scanB.onclick = go(async () => { stop(); const q = { ...query(), fc: 3, addr: 0, count: 1, timeout: 200 }; delete q.values; const found = []; for (let u = 1; u <= 247 && m === page && scanB.isConnected; u++) { fill(out, h("p", null, `Trying unit ${u} of 247. Found: ${found.join(", ") || "none yet"}`)); try { await api("client", { ...q, unit: u }); found.push(u); } catch { } } fill(out, h("p", null, found.length ? "Units that answered: " + found.join(", ") : "No unit answered.")); });
-  el.append(h("form", { class: "panel", onsubmit: ev => { ev.preventDefault(); run.disabled = true; Promise.resolve().then(() => once(query())).catch(e => toast(e.message, true)).finally(() => run.disabled = false); } }, h("div", { class: "row" }, seg), tcp, rtu, h("div", { class: "row" }, field("Unit", inp("unit", { style: "width:80px" })), field("Timeout in ms", inp("timeout", { style: "width:110px" })), field("Function", i.fc)), args,
+  el.append(h("form", { class: "panel", onsubmit: ev => { ev.preventDefault(); run.disabled = true; Promise.resolve().then(() => once(query())).catch(e => toast(e.message, true)).finally(() => run.disabled = false); } }, h("h2", null, "Test client"), h("p", { class: "muted" }, "Sends single requests, to try a device out. For continuous operation add the device above."), h("div", { class: "row" }, seg), tcp, rtu, h("div", { class: "row" }, field("Unit", inp("unit", { style: "width:80px" })), field("Timeout in ms", inp("timeout", { style: "width:110px" })), field("Function", i.fc)), args,
     h("div", { class: "row" }, run, pollB, field("every (ms)", inp("poll", { style: "width:100px" })), scanB)), h("section", { class: "panel" }, h("div", { class: "row mid" }, h("h2", { style: "margin:0" }, "Answer"), h("span", { class: "grow" }), field("Show registers as", i.format)), out), panel("Frames", frames));
   mode(v.transport); fcChange();
 }

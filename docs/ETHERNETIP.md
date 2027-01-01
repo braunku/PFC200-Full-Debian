@@ -1,7 +1,7 @@
 # EtherNet/IP
 
 The controller can be a remote I/O rack for a PLC that speaks EtherNet/IP, such as an Allen-Bradley Logix controller. The page
-**EtherNet/IP** switches this adapter on and has a scanner to test it, or any other adapter, without a PLC.
+**EtherNet/IP** switches this adapter on and has a test scanner to try it, or any other adapter, without a PLC.
 
 - The adapter is **not certified by ODVA** and uses no registered vendor number.
 - It **has not been tested with a real PLC**; see [what was tested](#what-was-tested).
@@ -9,7 +9,7 @@ The controller can be a remote I/O rack for a PLC that speaks EtherNet/IP, such 
 
 ## Quick test
 1. Switch the adapter on.
-2. In the part *Scanner*, leave the address `127.0.0.1` (this controller) and press **Auto configure**. The scanner asks the adapter
+2. In the part *Test scanner*, leave the address `127.0.0.1` (this controller) and press **Auto configure**. The scanner asks the adapter
    for its assembly instances and sizes and fills in all settings.
 3. Press **Connect**. Inputs appear, and the output buttons switch real outputs.
 
@@ -103,7 +103,10 @@ bit 0, and DO 1 is output byte 0 bit 0. In ROVE addresses: `in:1.0` and `out:0.0
 Besides cyclic data the adapter answers read and write messages to the assemblies (class 4, attribute 3; attribute 4 is the size), the identity
 object (class 1) and the network objects (0xF5, 0xF6).
 
-## Scanner
+## Devices that run all the time
+The page can also keep connections to other adapters open, with named variables. [DATALAYER.md](DATALAYER.md#devices) describes this.
+
+## Test scanner
 ![Scanner](images/web-eip-scanner.png)
 
 - **Find devices** lists everything in the network that answers.
