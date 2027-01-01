@@ -49,6 +49,7 @@ limits the load (default 30). Result: `out/pfc200-750-8212-debian13.img` and its
 | `test/datalayer.py` | devices, mappings and MQTT of the data layer with simulated modules, run in a Debian container or on the controller |
 | `test/sparkplug.py` | Sparkplug B with simulated modules, run on the PC |
 | `test/logs.py` | deleting log entries and the syslog connection, run in a Debian container |
+| `test/files.py` | upload and download of files, run in a Debian container |
 | `test/mqtt.py` | MQTT with simulated modules, run on the controller |
 | `docs/` | [**install guide**](docs/INSTALL.md), [web pages](docs/WEB.md), [data layer](docs/DATALAYER.md), [front panel](docs/PANEL.md), [MQTT](docs/MQTT.md), [OPC UA](docs/OPCUA.md), [EtherNet/IP](docs/ETHERNETIP.md), [**KBUS programming guide**](docs/KBUS.md), [back to WAGO](docs/RECOVERY.md), [boot chain](docs/BOOT.md), [plan](docs/PLAN.md) |
 

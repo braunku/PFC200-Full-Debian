@@ -3,7 +3,7 @@
   pfc200-web                 run the server (done by the service)
   pfc200-web --setup-code    show the code for creating the web password
   pfc200-web --set-password  set the web password here"""
-import asyncio, base64, fcntl, getpass, hashlib, hmac, json, os, pty, re, secrets, signal, ssl, struct, subprocess, sys, tempfile, termios, time
+import asyncio, base64, contextlib, fcntl, getpass, hashlib, hmac, json, os, pty, pwd, re, secrets, signal, ssl, struct, subprocess, sys, tempfile, termios, time, urllib.parse
 from aiohttp import web, WSMsgType
 import eip
 from . import broker, dataconf, datalayer, eipscan, forward, journal, modbus, mqtt, nodeio, opcua, system
@@ -585,6 +585,67 @@ class Server:
         if self.job['state'] == 'running': raise ValueError('the copy to internal flash is running')
         print(f'{a} from the web page', flush=True); asyncio.get_running_loop().call_later(1, lambda: subprocess.Popen(['systemctl', a])); return web.json_response({})
 
+    # --- files in the home directory: files.py does the work with the rights of the normal user
+    @staticmethod
+    async def files(*a, **q):
+        u = pwd.getpwnam(system.shell_user())
+        if os.geteuid() == 0: q.update(user=u.pw_uid, group=u.pw_gid, extra_groups=os.getgrouplist(u.pw_name, u.pw_gid))
+        return await asyncio.create_subprocess_exec('/usr/bin/python3', '-I', '-S', f'{os.path.dirname(STATIC)}/files.py', a[0], u.pw_dir, *a[1:], stdout=subprocess.PIPE, cwd='/', env={'LC_ALL': 'C.UTF-8', 'PATH': '/usr/bin:/bin'}, limit=1 << 22, **q)
+    @staticmethod
+    def files_answer(line):
+        d = json.loads(line or b'{"error": "the file program has failed"}')
+        if 'error' in d: raise ValueError(d['error'])
+        return d
+    @staticmethod
+    async def files_end(p):
+        """Also when the browser has gone: without its input the program removes what is incomplete, and ends"""
+        if p.stdin: p.stdin.close()
+        try: await asyncio.wait_for(asyncio.shield(p.wait()), 10)
+        except (asyncio.TimeoutError, asyncio.CancelledError):
+            with contextlib.suppress(ProcessLookupError): p.terminate()
+            raise
+    @staticmethod
+    def files_path(r):
+        p = r.query.get('path', '')
+        if '\0' in p or len(p) > 4000: raise ValueError('this path is not possible')
+        return p
+    async def get_files(self, r):
+        p = await self.files('list', self.files_path(r))
+        try: return web.json_response(self.files_answer(await p.stdout.readline()))
+        finally: await self.files_end(p)
+    async def get_file(self, r):
+        path = self.files_path(r); p = await self.files('get', path)
+        try:
+            size = self.files_answer(await p.stdout.readline())['size']; name = path.split('/')[-1]; plain = re.sub(r'[^A-Za-z0-9 ._()-]', '_', name)
+            resp = web.StreamResponse(headers={'Content-Type': 'application/octet-stream', 'Content-Length': str(size), 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store',
+                                               'Content-Disposition': f"attachment; filename=\"{plain}\"; filename*=UTF-8''{urllib.parse.quote(name, safe='')}"})
+            await resp.prepare(r); done = 0
+            while b := await p.stdout.read(1 << 18): await resp.write(b); done += len(b)
+            if done != size: r.transport.close()           # the file became shorter: the browser must not think that it is complete
+            else: await resp.write_eof()
+            return resp
+        finally:
+            if p.returncode is None:
+                with contextlib.suppress(ProcessLookupError): p.terminate()
+            await self.files_end(p)
+    async def put_file(self, r):
+        size = r.content_length
+        if size is None: raise ValueError('the size is missing')
+        path = self.files_path(r); p = await self.files('put', path, str(size), 'replace' if r.query.get('replace') else 'new', stdin=subprocess.PIPE)
+        async def feed():
+            with contextlib.suppress(BrokenPipeError, ConnectionResetError):      # it has refused, the answer says why
+                async for b in r.content.iter_chunked(1 << 18): p.stdin.write(b); await p.stdin.drain()
+                p.stdin.close()
+        answer, body = asyncio.create_task(p.stdout.readline()), asyncio.create_task(feed())
+        try:
+            await asyncio.wait((answer, body), return_when=asyncio.FIRST_COMPLETED)        # a refusal comes before the whole file is here
+            if body.done(): body.result()
+            d = self.files_answer(await answer); print(f'{path!r} uploaded from {r.remote}, {size} bytes', flush=True); return web.json_response(d)
+        finally:
+            body.cancel(); await asyncio.gather(body, return_exceptions=True)
+            try: await self.files_end(p)
+            finally: answer.cancel()
+
     # --- shell
     async def get_shell(self, r):
         ws = web.WebSocketResponse(heartbeat=20, max_msg_size=1 << 20); await ws.prepare(r); r['ws'] = ws
@@ -658,12 +719,12 @@ class Server:
         app = web.Application(middlewares=[self.guard], client_max_size=2 << 20); a = app.router
         a.add_get('/', self.index); a.add_static('/static/', STATIC)
         for path, fn in {'session': self.get_session, 'status': self.get_status, 'history': self.get_history, 'io': self.get_io, 'logs': self.get_logs, 'logs/settings': self.get_logset, 'logs/count': self.get_logcount, 'logs/syslog': self.get_syslog,
-                         'logs/file': self.get_logfile, 'storage': self.get_storage, 'storage/folders': self.get_folders, 'storage/backup': self.get_backup, 'settings': self.get_settings,
+                         'logs/file': self.get_logfile, 'storage': self.get_storage, 'files': self.get_files, 'files/get': self.get_file, 'storage/folders': self.get_folders, 'storage/backup': self.get_backup, 'settings': self.get_settings,
                          'mqtt': self.get_mqtt, 'mqtt/client': self.get_mqttclient, 'panel': self.get_panel, 'eip/scanner': self.get_scanner, 'data': self.get_data, 'data/live': self.get_datalive, 'overview': self.get_overview, 'opcua': self.get_opcua, 'opcua/cert': self.get_opcuacert, 'broker': self.get_broker, 'broker/cert': self.get_brokercert, 'timezones': self.get_timezones, 'logo': self.get_logo, 'shell': self.get_shell}.items(): a.add_get('/api/' + path, fn)
         for path, fn in {'setup': self.post_setup, 'login': self.post_login, 'logout': self.post_logout, 'password': self.post_password, 'io/{action}': self.post_io, 'client': self.post_client,
                          'logs/settings': self.post_logset, 'logs/clear': self.post_logclear, 'logs/syslog': self.post_syslog, 'logs/syslog/test': self.post_syslogtest, 'storage/copy': self.post_copy, 'settings/{what}': self.post_settings, 'network': self.post_network, 'network/confirm': self.post_confirm,
                          'logo': self.post_logo, 'power': self.post_power, 'mqtt': self.post_mqtt, 'opcua/{action}': self.post_opcua, 'data/{action}': self.post_data, 'broker/{action}': self.post_broker}.items(): a.add_post('/api/' + path, fn)
-        a.add_delete('/api/logo', self.delete_logo)
+        a.add_delete('/api/logo', self.delete_logo); a.add_put('/api/files', self.put_file)
         self.runner = web.AppRunner(app, access_log=None, handler_cancellation=True); await self.runner.setup(); await web.TCPSite(self.runner, None, PORT, shutdown_timeout=1).start()
         try: await self.listen_https()
         except (OSError, ssl.SSLError) as e: print('https:', e, flush=True)

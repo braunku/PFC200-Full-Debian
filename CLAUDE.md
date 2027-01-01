@@ -10,6 +10,7 @@ Debian 13 armhf for the WAGO PFC200 G2 750-8212. Only this model; never mix in f
 - `test/opcua.py SERVER` tests OPC UA on the PC with asyncua; compile `packages/pfc200-opcua/src` for the PC first
 - `test/sparkplug.py PROTO` and `test/logs.py` run as root in a Debian container; the first lines of each file name the packages they need
 - `test/datalayer.py` tests the data layer with two simulated controllers and mosquitto, as root in a Debian container or, with `--no-eip`, on the controller
+- `test/files.py` tests upload and download on the page Storage, as root in a Debian container; it makes a user
 - `test/mqtt.py` tests the MQTT bridge with simulated modules; it runs on the controller
 - `scripts/pfc-ssh 'cmd' </dev/null` runs a command on the test device (credentials in `.env`)
 - After changing `kernel/`, raise `PFC_KERNEL_REVISION` in `versions.env`; after changing `packages/`, raise that package's version
@@ -29,6 +30,7 @@ Debian 13 armhf for the WAGO PFC200 G2 750-8212. Only this model; never mix in f
   docs/KBUS.md is the programming guide for the bus and must match the code. `status()` blocks the bus for 59 ms.
   `kbus_map.py` turns bus frames into the process image; it was compared with WAGO's library, see docs/WEB.md.
 - `pfc200-web` runs as root on port 80. No default password. Text from the system goes into the page with `textContent`, never as HTML.
+- `pfc200web/files.py` lists, reads and writes files in the home directory. The web server starts it with the rights of the normal user, never as root.
 - `pfc200-mqtt` (`pfc200web/mqtt.py`) connects the I/O service to a broker; docs/MQTT.md is the API and must match. The names and rules
   that MQTT, Sparkplug B and OPC UA share are in `nodeio.Node`. `sparkplug.py` is the edge node, with its own connection and its own small protobuf code.
 - `pfc200-syslog` (`pfc200web/forward.py`) sends the journal to a syslog server, without root. `journal.py` deletes entries by rewriting journal files;

@@ -425,7 +425,7 @@ function pLogs(el) {
 // ---------------- storage
 function pStorage(el) {
   const disks = h("div"), use = h("div", null, h("p", { class: "muted" }, "Adding up folders. This takes a few seconds.")), copy = h("div"); let d, built = "", proof = "", m = page;
-  el.append(disks, panel("What uses the space", use), panel("Copy to the internal flash", copy));
+  el.append(disks, filesPanel(), panel("What uses the space", use), panel("Copy to the internal flash", copy));
   const show = () => {
     fill(disks, h("div", { class: "cols" }, d.disks.map(k => h("section", { class: "panel" }, h("div", { class: "row mid" }, h("h2", { style: "margin:0" }, `${k.title}, ${size(k.size)}`), k.root && badge("good", "Started from here")), k.used !== undefined && h("div", { style: "margin-bottom:14px" }, fillBar(k.used, k.used + k.free), h("div", { class: "muted" }, `${size(k.used)} used, ${size(k.free)} free` + (k.root ? "" : ". Not in use by Debian, only read."))),
       tableEl(["Partition", ">Size", ">Used", "Contents"], k.parts.map(p => [p.name, size(p.size), p.used === undefined ? "" : (p.used / (p.used + p.free) * 100).toFixed(0) + " %", p.purpose || p.label || p.fs || ""])), k.wear && h("p", { class: "muted", style: "margin-top:10px" }, `Wear: ${k.wear > 10 ? "past its rated life" : `up to ${k.wear * 10} % of its rated life used`}${k.spare ? `, spare blocks ${k.spare}` : ""}.`)))));

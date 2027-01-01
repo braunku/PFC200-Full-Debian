@@ -20,7 +20,7 @@ HTTPS under Setup, or use the pages only in a network you trust. Whoever has the
 | EtherNet/IP | Adapter for a PLC, a scanner for other adapters that runs all the time, and a test scanner: see [ETHERNETIP.md](ETHERNETIP.md) |
 | OPC UA | Server with or without encryption, users, certificates: see [OPCUA.md](OPCUA.md) |
 | Logs | System log with search and live view, delete entries, send the log to a syslog server |
-| Storage | How full the SD card and the internal flash are, what uses the space, the boot device, copy to the internal flash |
+| Storage | How full the SD card and the internal flash are, what uses the space, the boot device, upload and download of files, copy to the internal flash |
 | Shell | A terminal in the browser, logged in as the normal user |
 | Setup | Names, logo, time, network, RS-232/485, password, HTTPS, restart |
 
@@ -217,6 +217,19 @@ Tested: UDP, TCP, TLS, lost connections and wrong certificates with `test/logs.p
 
 The bar of the disk Debian runs from shows how full Debian is. For the other disk, *used* is everything that is not free, including partitions
 that cannot be read. While Debian runs from the SD card, the internal flash is only read, never mounted.
+
+### Files in the home directory
+![Files](images/web-files.png)
+
+- **Upload:** drop files anywhere on the page, or press *Choose files*. They go to the folder that is shown.
+- **Download:** click a file. Click a folder to open it.
+- Uploads continue while you look at another page here, but end when you close or reload the browser tab.
+- The page asks before it replaces a file. An interrupted upload leaves the old file as it was.
+- Folders cannot be uploaded or downloaded; pack them into a zip or tar file. Delete and rename files in the Shell.
+- Everything happens with the rights of the normal user, and only inside the home directory. 50 MB always stay free on the card.
+- Without HTTPS the files cross the network unencrypted.
+
+Tested with `test/files.py` and in Chromium, with files up to 300 MB on a PC.
 
 ## Setup
 ![Setup page](images/web-setup.png)
