@@ -170,7 +170,7 @@ const HEAD_W = 358, HEAD_H = 470, HEAD_LEDS = { u6: [163.3, 46.5], u5: [163.3, 7
 const PORT_LEDS = { 8212: { x1: [27.5, 287.5], x2: [27.5, 370.5] }, 8210: { x1: [27.5, 30.5], x2: [27.5, 113.5], x11: [27.5, 287.5], x12: [27.5, 370.5] } };
 function headEl(kind) {
   const led = (id, [x, y], w, hh, c) => h("i", { class: "led " + c, "data-led": id, "data-c": c, style: `left:${x / HEAD_W * 100}%;top:${y / HEAD_H * 100}%;width:${w / HEAD_W * 100}%;height:${hh / HEAD_H * 100}%` });
-  return h("div", { class: "mod" }, h("img", { src: `/static/modules/${kind}.png`, alt: "Controller 750-" + kind }), Object.entries(HEAD_LEDS).map(([k, p]) => led(k, p, 16.5, 16.5, "head")), Object.entries(PORT_LEDS[kind]).map(([k, p]) => led(k, p, 5.5, 9.5, "port")));
+  return h("div", { class: "mod" }, h("img", { src: `/static/modules/${kind}.png`, alt: "Controller 750-" + kind }), Object.entries(HEAD_LEDS).map(([k, p]) => led(k, p, 16.5, 16.5, "head")), Object.entries(PORT_LEDS[kind]).map(([k, p]) => led(k, p, 5.5, 9.5, "port")), h("span", { class: "opslide", hidden: true, role: "img" }, h("i")));
 }
 // Modbus address of an input or output; the second area starts after 256 words or 512 bits
 const regAddr = (out, w) => w < 256 ? (out ? 0x200 : 0) + w : (out ? 0x7000 : 0x6000) + w - 256, bitAddr = (out, b) => b < 512 ? (out ? 0x200 : 0) + b : (out ? 0x9000 : 0x8000) + b - 512;
@@ -227,6 +227,7 @@ function pIo(el, head) {
       fill(cards, io.modules.map(card));
     }
     for (const [k, v] of [...Object.entries(io.leds || {}), ...Object.entries(io.links || {}).map(([k, v]) => [k, v ? "g" : ""])]) { const e = $(`[data-led="${k}"]`, rack); if (e) e.className = `led ${e.dataset.c} ${v || "off"}`; }
+    const op = $(".opslide", rack), at = io.panel && io.panel.switch.position; if (op) { op.hidden = !["run", "stop", "reset"].includes(at); op.className = "opslide " + at; op.title = `Switch at ${(at || "").toUpperCase()}`; op.setAttribute("aria-label", op.title); }
     const set = (k, t) => { const e = $(`[data-v="${k}"]`, cards); if (e && e.textContent !== t) e.textContent = t; return e; };
     for (const m of io.modules) {
       const p = m.pos, d = m.id & 0x8000, list = m.outs.length ? m.outs : m.ins, bad = m.ins.filter(c => c.diag).length;

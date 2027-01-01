@@ -164,7 +164,9 @@ class Server:
         raise web.HTTPNotFound()
 
     async def get_panel(self, r):
-        io = await self.iod(op='status'); return web.json_response({'panel': io.get('panel'), 'config': io.get('config'), 'leds': system.cache(0.5, system.leds), 'offline': io.get('offline')})
+        io, (units, _, _), c = await asyncio.gather(self.iod(op='status'), asyncio.to_thread(self.overview_files), asyncio.to_thread(mqtt.load)); n = mqtt.node_name(c)
+        mq = {'on': units.get('pfc200-mqtt', (0, False))[1] and c['json'], 'write': c['write'], 'prefix': f"{c['base']}/{n}" if c['base'] else n, 'host': c['host'], 'port': c['port'], 'tls': c['tls'] != 'off'}
+        return web.json_response({'mqtt': mq, 'panel': io.get('panel'), 'config': io.get('config'), 'leds': system.cache(0.5, system.leds), 'offline': io.get('offline')})
     async def get_scanner(self, r): return await eipscan.serve(r, lambda: self.sessions.get(r['session'], 0) >= time.monotonic())
 
     async def post_client(self, r):

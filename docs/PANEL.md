@@ -46,8 +46,18 @@ The controller has a run state, RUN or STOP. The RUN LED shows it: green is RUN,
 - These registers are an addition of this project. A WAGO coupler does not have them.
 - The front panel can be written whoever sets the outputs. Only the choice local or remote counts.
 
+**Example: turn U2 green.** The LEDs must be in remote mode. The page *Front panel* shows these lines with your own names.
+
+| With | Where | Send |
+|---|---|---|
+| MQTT | topic `pfc200/plc1/panel/leds/u2/set` | `green` |
+| MQTT, several at once | topic `pfc200/plc1/panel/set` | `{"leds": {"u2": "green", "u3": "red-blink"}}` |
+| Modbus | holding register 12305 (`0x3011`), function 6 | `1` |
+| OPC UA | node `ns=1;s=pfc200/plc1/panel/leds/u2` | `"green"` (String) |
+
 By MQTT:
 ```sh
+mosquitto_pub -h 192.168.1.17 -u USER -P PASSWORD -t 'pfc200/plc1/panel/leds/u2/set' -m green
 mosquitto_pub -h 192.168.1.17 -u USER -P PASSWORD -t 'pfc200/plc1/panel/leds/u1/set' -m red-blink
 mosquitto_pub -h 192.168.1.17 -u USER -P PASSWORD -t 'pfc200/plc1/panel/set' -m '{"run": true, "leds": {"u1": "green", "u2": "off"}}'
 ```
